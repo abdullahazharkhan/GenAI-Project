@@ -1,0 +1,170 @@
+{
+  "_note": "Starter list of words whose English rendering differs between translation traditions. Locations (sura:aya:word) and roots were checked against the morphology file. The 'readings' and their keywords were written by hand for this project and must be reviewed by someone with training in tafsir before any claim is published. A reading marked core=true is the plain lexical meaning; the others are figurative, narrowed or doctrinally specific renderings. Keywords are matched as lowercase substrings of the translator's rendering.",
+  "terms": [
+    {
+      "id": "daraba-4-34", "sura": 4, "aya": 34, "word": 29, "arabic": "وَٱضْرِبُوهُنَّ", "root": "ضرب", "translit": "wa-ḍribūhunna",
+      "issue": "Imperative of ḍaraba. Rendered as 'strike/beat', softened with an added qualifier, or read as 'separate from'.",
+      "readings": [
+        {"label": "strike", "core": true, "keywords": ["strike", "beat", "hit", "scourge", "smite", "chastise"]},
+        {"label": "softened by an added qualifier", "core": false, "keywords": ["lightly", "gently"]},
+        {"label": "separate / leave", "core": false, "keywords": ["separate", "leave", "go away", "depart", "turn away"]}
+      ]
+    },
+    {
+      "id": "qawwamun-4-34", "sura": 4, "aya": 34, "word": 2, "arabic": "قَوَّٰمُونَ", "root": "قوم", "translit": "qawwāmūn",
+      "issue": "Intensive form of 'to stand'. Rendered as maintainers/carers or as holders of authority.",
+      "readings": [
+        {"label": "maintainers / those who stand by", "core": true, "keywords": ["maintain", "caretak", "take care", "support", "uphold", "stand", "provider"]},
+        {"label": "protectors", "core": false, "keywords": ["protect", "guardian"]},
+        {"label": "in charge / authority", "core": false, "keywords": ["in charge", "charge of", "authority", "manager", "superior", "ruler", "overseer", "control"]}
+      ]
+    },
+    {
+      "id": "istawa-20-5", "sura": 20, "aya": 5, "word": 4, "arabic": "ٱسْتَوَىٰ", "root": "سوي", "translit": "istawā",
+      "issue": "Said of God and the Throne. Central to the debate on anthropomorphism: literal rising/settling versus figurative assumption of authority.",
+      "readings": [
+        {"label": "rose / ascended", "core": true, "keywords": ["rose", "ascend", "mount"]},
+        {"label": "settled / sat", "core": true, "keywords": ["settle", "seated", "sat "]},
+        {"label": "established", "core": false, "keywords": ["establish"]},
+        {"label": "figurative: took control", "core": false, "keywords": ["control", "dominion", "power", "authority", "turned"]}
+      ]
+    },
+    {
+      "id": "istawa-7-54", "sura": 7, "aya": 54, "word": 12, "arabic": "ٱسْتَوَىٰ", "root": "سوي", "translit": "istawā",
+      "issue": "Same verb and same debate as 20:5.",
+      "readings": [
+        {"label": "rose / ascended", "core": true, "keywords": ["rose", "ascend", "mount"]},
+        {"label": "settled / sat", "core": true, "keywords": ["settle", "seated", "sat "]},
+        {"label": "established", "core": false, "keywords": ["establish"]},
+        {"label": "figurative: took control", "core": false, "keywords": ["control", "dominion", "power", "authority", "turned"]}
+      ]
+    },
+    {
+      "id": "yad-48-10", "sura": 48, "aya": 10, "word": 7, "arabic": "يَدُ", "root": "يدي", "translit": "yadu (Allāh)",
+      "issue": "'The hand of God'. Kept literal or rendered figuratively as power or support.",
+      "readings": [
+        {"label": "hand", "core": true, "keywords": ["hand"]},
+        {"label": "figurative: power / support", "core": false, "keywords": ["power", "might", "support", "help", "blessing"]}
+      ]
+    },
+    {
+      "id": "yadayya-38-75", "sura": 38, "aya": 75, "word": 9, "arabic": "بِيَدَىَّ", "root": "يدي", "translit": "bi-yadayya",
+      "issue": "'With My two hands' (dual). Kept literal or rendered as power.",
+      "readings": [
+        {"label": "hands", "core": true, "keywords": ["hand"]},
+        {"label": "figurative: power", "core": false, "keywords": ["power", "might", "myself"]}
+      ]
+    },
+    {
+      "id": "saq-68-42", "sura": 68, "aya": 42, "word": 4, "arabic": "سَاقٍ", "root": "سوق", "translit": "sāq",
+      "issue": "'The day the shin is uncovered'. Literal body part or an idiom for severity.",
+      "readings": [
+        {"label": "shin / leg", "core": true, "keywords": ["shin", "leg", "shank"]},
+        {"label": "figurative: severity", "core": false, "keywords": ["sever", "distress", "dread", "calamit", "afflict", "terrible", "truth", "hardship", "trouble"]}
+      ]
+    },
+    {
+      "id": "wajh-55-27", "sura": 55, "aya": 27, "word": 2, "arabic": "وَجْهُ", "root": "وجه", "translit": "wajhu (rabbika)",
+      "issue": "'The face of your Lord'. Kept literal or rendered as self, essence or presence.",
+      "readings": [
+        {"label": "face", "core": true, "keywords": ["face", "countenance"]},
+        {"label": "figurative: self / essence", "core": false, "keywords": ["self", "essence", "presence", "being", "person", "glory"]}
+      ]
+    },
+    {
+      "id": "nazira-75-23", "sura": 75, "aya": 23, "word": 3, "arabic": "نَاظِرَةٌ", "root": "نظر", "translit": "nāẓira",
+      "issue": "'Looking at their Lord'. Decides whether God is seen in the hereafter: looking versus waiting/expecting.",
+      "readings": [
+        {"label": "looking", "core": true, "keywords": ["look", "gaz", "see", "behold"]},
+        {"label": "waiting / expecting", "core": false, "keywords": ["wait", "expect", "await", "hope"]}
+      ]
+    },
+    {
+      "id": "wali-5-55", "sura": 5, "aya": 55, "word": 2, "arabic": "وَلِيُّكُمُ", "root": "ولي", "translit": "waliyyukum",
+      "issue": "Root sense is nearness. Rendered as friend, ally, protector or master; the choice carries Sunni and Shia readings of the verse.",
+      "readings": [
+        {"label": "friend", "core": false, "keywords": ["friend"]},
+        {"label": "ally", "core": false, "keywords": ["ally", "allies"]},
+        {"label": "protector / guardian", "core": false, "keywords": ["protect", "guardian", "patron", "helper"]},
+        {"label": "master / authority", "core": false, "keywords": ["master", "leader", "authority", "ruler"]}
+      ]
+    },
+    {
+      "id": "awliya-5-51", "sura": 5, "aya": 51, "word": 8, "arabic": "أَوْلِيَآءَ", "root": "ولي", "translit": "awliyāʾ",
+      "issue": "Plural of walī. 'Friends' versus 'allies/protectors' changes the scope of the prohibition.",
+      "readings": [
+        {"label": "friends", "core": false, "keywords": ["friend"]},
+        {"label": "allies", "core": false, "keywords": ["ally", "allies"]},
+        {"label": "protectors / patrons", "core": false, "keywords": ["protect", "guardian", "patron", "helper"]}
+      ]
+    },
+    {
+      "id": "khalifa-2-30", "sura": 2, "aya": 30, "word": 9, "arabic": "خَلِيفَةً", "root": "خلف", "translit": "khalīfa",
+      "issue": "From 'to come after'. Rendered as successor, or as God's deputy on earth, or as ruler.",
+      "readings": [
+        {"label": "successor", "core": true, "keywords": ["successor", "successive", "succeed"]},
+        {"label": "vicegerent / deputy", "core": false, "keywords": ["vicegerent", "viceroy", "deputy", "vicar", "trustee", "steward"]},
+        {"label": "ruler", "core": false, "keywords": ["ruler", "caliph", "authority"]}
+      ]
+    },
+    {
+      "id": "islam-3-19", "sura": 3, "aya": 19, "word": 5, "arabic": "ٱلْإِسْلَٰمُ", "root": "سلم", "translit": "al-islām",
+      "issue": "Verbal noun 'submission' versus the proper name of a religion.",
+      "readings": [
+        {"label": "submission", "core": true, "keywords": ["submission", "surrender", "devotion"]},
+        {"label": "proper name", "core": false, "keywords": ["islam"]}
+      ]
+    },
+    {
+      "id": "shubbiha-4-157", "sura": 4, "aya": 157, "word": 15, "arabic": "شُبِّهَ", "root": "شبه", "translit": "shubbiha (lahum)",
+      "issue": "Passive 'it was made to appear/resemble'. Translations differ on whether a substitute person is written into the text.",
+      "readings": [
+        {"label": "it was made to appear so", "core": true, "keywords": ["appear", "seem"]},
+        {"label": "someone was made to resemble him", "core": false, "keywords": ["resembl", "likeness", "like him", "another", "look like"]},
+        {"label": "it was made doubtful", "core": false, "keywords": ["doubt", "confus", "dubious"]}
+      ]
+    },
+    {
+      "id": "tawil-3-7", "sura": 3, "aya": 7, "word": 26, "arabic": "تَأْوِيلِهِۦ", "root": "أول", "translit": "taʾwīlihi",
+      "issue": "From 'to return to'. Interpretation of the text versus its final outcome or hidden meaning.",
+      "readings": [
+        {"label": "interpretation", "core": true, "keywords": ["interpret", "explanation", "explain"]},
+        {"label": "hidden / final meaning", "core": false, "keywords": ["hidden", "final", "outcome", "fulfil", "true meaning", "inner"]}
+      ]
+    },
+    {
+      "id": "kursi-2-255", "sura": 2, "aya": 255, "word": 42, "arabic": "كُرْسِيُّهُ", "root": "كرس", "translit": "kursiyyuhu",
+      "issue": "Literally a seat. Rendered as throne, footstool, or figuratively as knowledge or sovereignty.",
+      "readings": [
+        {"label": "seat / chair / footstool", "core": true, "keywords": ["seat", "chair", "footstool", "kursi"]},
+        {"label": "throne", "core": false, "keywords": ["throne"]},
+        {"label": "figurative: knowledge / sovereignty", "core": false, "keywords": ["knowledge", "sovereign", "dominion", "power", "authority"]}
+      ]
+    },
+    {
+      "id": "khumur-24-31", "sura": 24, "aya": 31, "word": 16, "arabic": "بِخُمُرِهِنَّ", "root": "خمر", "translit": "bi-khumurihinna",
+      "issue": "From 'to cover'. Rendered as generic coverings, as veils, or specifically as head coverings.",
+      "readings": [
+        {"label": "coverings", "core": true, "keywords": ["cover", "shawl", "wrap"]},
+        {"label": "veils", "core": false, "keywords": ["veil"]},
+        {"label": "head coverings", "core": false, "keywords": ["head", "scarf", "scarves", "khimar"]}
+      ]
+    },
+    {
+      "id": "istamtatum-4-24", "sura": 4, "aya": 24, "word": 23, "arabic": "ٱسْتَمْتَعْتُم", "root": "متع", "translit": "istamtaʿtum",
+      "issue": "'You have enjoyed/benefited'. Read as consummation of ordinary marriage or as a reference to temporary (mutʿa) marriage.",
+      "readings": [
+        {"label": "enjoy / benefit", "core": true, "keywords": ["enjoy", "benefit", "pleasure", "content"]},
+        {"label": "marriage made explicit", "core": false, "keywords": ["marr", "wedlock", "consummat", "mut'a", "mutah", "temporary", "cohabit"]}
+      ]
+    },
+    {
+      "id": "nafs-4-1", "sura": 4, "aya": 1, "word": 8, "arabic": "نَّفْسٍ", "root": "نفس", "translit": "nafsin (wāḥida)",
+      "issue": "'A single nafs'. Soul or self versus person or being, which bears on readings of human origin.",
+      "readings": [
+        {"label": "soul / self", "core": true, "keywords": ["soul", "self"]},
+        {"label": "person / being", "core": false, "keywords": ["person", "being", "individual", "entity", "cell"]}
+      ]
+    }
+  ]
+}

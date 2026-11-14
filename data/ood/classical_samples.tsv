@@ -1,0 +1,15 @@
+# Non-Quranic Classical Arabic passages for zero-shot glossing (scripts/04_infer.py).
+# Format: id <TAB> source <TAB> text. Lines starting with # are ignored.
+# The three "ayn-*" lines are constructed sentences that use the same word عين in three senses.
+hadith-01	Hadith, Sahih al-Bukhari 1	إنما الأعمال بالنيات وإنما لكل امرئ ما نوى
+hadith-02	Hadith, Sahih Muslim	الدين النصيحة
+hadith-03	Hadith, Sunan Ibn Majah	لا ضرر ولا ضرار
+hadith-04	Hadith, Jami al-Tirmidhi	من حسن إسلام المرء تركه ما لا يعنيه
+hadith-05	Hadith, Sahih al-Bukhari and Sahih Muslim	لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه
+hadith-06	Hadith, Sahih al-Bukhari and Sahih Muslim	المسلم من سلم المسلمون من لسانه ويده
+maxim-01	Legal maxim (qawaid fiqhiyya)	اليقين لا يزول بالشك
+maxim-02	Legal maxim (qawaid fiqhiyya)	الأمور بمقاصدها
+poetry-01	Imru al-Qays, Muallaqa, opening line	قفا نبك من ذكرى حبيب ومنزل بسقط اللوى بين الدخول فحومل
+ayn-eye	Constructed polysemy test (eye)	رأيت الرجل بعيني
+ayn-spring	Constructed polysemy test (water spring)	شربت من عين جارية في الجبل
+ayn-spy	Constructed polysemy test (spy)	أرسل الأمير عينا على العدو
