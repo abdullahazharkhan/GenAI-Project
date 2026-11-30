@@ -131,8 +131,9 @@ def make_examples(verse, variants, chunk_size, context_pad):
 def token_report(examples, tokenizer_name):
     from transformers import AutoTokenizer
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_name)
+    from gloss.modeling import apply_chat_template
     lengths = sorted(
-        len(tokenizer.apply_chat_template(e["messages"], tokenize=True)) for e in examples
+        len(apply_chat_template(tokenizer, e["messages"], tokenize=True, return_dict=False)) for e in examples
     )
     pick = lambda q: lengths[min(len(lengths) - 1, int(q * len(lengths)))]
     return {"examples": len(lengths), "median": pick(0.5), "p95": pick(0.95),

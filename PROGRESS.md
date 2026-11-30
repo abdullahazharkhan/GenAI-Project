@@ -2,21 +2,22 @@
 
 Project: Mitigating Ideological Bias in Religious Text Translation via Fine-Grained Arabic-to-English Interlinear Glossing and LLM Alignment (23K0703, 23K0691).
 
-Last updated: 2026-11-14. Deadline: about 2026-11-21.
+Last updated: 2026-11-30. Deadline in the proposal: about 2026-11-21 (passed as of this update).
 
 ## Status
 
 | Part | State |
 |---|---|
-| Data download script | Written, not run |
-| Dataset builder (ETL) | Written, not run |
-| QLoRA training script | Written, not run |
-| Inference script | Written, not run |
-| Evaluation and baselines | Written, not run |
-| Stage 2: constrained translation | Written, not run |
-| Stage 2: bias audit | Written, not run |
+| Data download script | Done (2026-11-18): morphology + 114 word-by-word chapters + 6 translations |
+| Dataset builder (ETL) | Done (2026-11-18): 6236 verses, 77429 words, 0 skipped, 5089 lexicon entries; 9131/505/2118 train/dev/test examples |
+| QLoRA training script | Smoke test done (2026-11-18): 200 examples, 1 epoch, train loss 0.332, eval loss 0.215, about 12.6 min. Reduced run done (2026-11-26): 2000 examples, 1 epoch, batch 1/grad-accum 8, 80 min, train loss 0.118, eval loss 0.074, saved to `outputs/adapter_fast`. `outputs/adapter` is still the smoke adapter; the full 3-epoch run remains unnecessary unless the metrics say otherwise. |
+| Inference script | Smoke-tested on one sample (`outputs/inference/glosses.jsonl`); the 12 OOD samples in `data/ood/classical_samples.tsv` are **not** glossed yet |
+| Evaluation and baselines | Fine-tuned quick eval done (2026-11-26): `outputs/eval/fast`, 300 test examples, 2001 words, parsed 100%, root 96.5%, gloss_morpheme 82.7%, ctx_chrf 64.3. Zero-shot done (2026-11-30): `outputs/eval/zeroshot`, same subset, parsed 99.2%, root 18.8%, gloss_morpheme 9.6%, ctx_chrf 42.7. Few-shot 3-shot baseline restarted 2026-11-30 after an interrupted run; still running at the time of writing. |
+| Stage 2: constrained translation | Not run (`outputs/translations.jsonl` does not exist) |
+| Stage 2: bias audit | Keyword-only run done (2026-11-18, `--no-llm`): `outputs/audit/report.md`, 114 term × translation pairs. Rendering extraction and the LLM judge are `n/a`/empty; this is the skeleton, not the full audit. |
+| Write-up | Not started |
 
-**None of the project code has been executed.** It was written on a machine that cannot run the models, on the instruction to write only. Expect ordinary first-run bugs (a wrong argument name, a library version difference). Nothing here has produced a result yet, so there are no numbers to report.
+The pure-Python code and the data pipeline have been executed. Model-side stages have moved past smoke tests: there is a 2000-example adapter, held-out quick metrics for the fine-tuned and zero-shot models, one test gloss and a keyword-only audit, but no OOD results, no LLM translations and no bias claim to report yet. Ordinary first-run bugs are still likely in the unrun stages.
 
 What *was* checked while writing, by looking at the live sources:
 
@@ -24,6 +25,8 @@ What *was* checked while writing, by looking at the live sources:
 - The quran.com API response shape (field names, the `end` marker word, pagination) was read from a live response for chapter 1.
 - The tanzil.net translation format (`sura|aya|text`) was read from the live `en.sahih` file. The other five translation ids are well-known but were not individually fetched.
 - All 19 contested-term locations and roots were looked up in the morphology file and match.
+
+First-run checklist results (2026-11-18): `skipped_verses` is empty and `train_token_lengths` are median 672, p95 888, p99 964, max 1367 tokens, so no examples were dropped at `--max-length 1536`. Note that these lengths were measured with the Qwen2.5 tokenizer named in the build command, while training uses Qwen3.5; recheck if the dataset is rebuilt.
 
 ## The idea in one paragraph
 
@@ -78,7 +81,7 @@ Leipzig Glossing Rules, with two simplifications: every morpheme boundary is wri
 
 ### 7. Model
 
-`Qwen/Qwen2.5-7B-Instruct`, LoRA rank 16 on all attention and MLP projections, 4-bit base (QLoRA), loss on the answer only. Chosen because it fits a 24 GB card with room for long sequences. `--no-4bit` loads the base in bf16 instead, which should also fit but leaves less headroom. Any chat model on Hugging Face can be substituted with `--model`.
+`Qwen/Qwen3.5-9B`, LoRA rank 16 on all attention and MLP projections, 4-bit base (QLoRA), loss on the answer only. Substituted for the originally planned Qwen2.5-7B because the machine's available model is Qwen3.5-9B (via Hugging Face). Training code adapted for transformers 5.x (warmup_steps, no group_by_length) and for Qwen3.x thinking mode (enable_thinking=False). Any chat model on Hugging Face can still be substituted with `--model`.
 
 ## Data sources
 
@@ -145,14 +148,31 @@ python scripts/07_bias_audit.py
 
 Steps 1 and 2 need no GPU and can be run on any machine. `07_bias_audit.py --no-llm` also runs without one.
 
+As of 2026-11-30, steps 1 and 2 have been run, `outputs/adapter` holds the 200-example smoke adapter, and `outputs/adapter_fast` holds the 2000-example reduced run. For a time-bounded run instead of the full 3 epochs:
+
+```bash
+python scripts/03_train.py --limit 2000 --epochs 1 --dev-limit 200 --output outputs/adapter_fast
+python scripts/05_evaluate.py --name fast --adapter outputs/adapter_fast --limit 300
+```
+
+If the numbers are close but you want more, continue on the next 2000 examples without repeating the first stage:
+
+```bash
+python scripts/03_train.py --offset 2000 --limit 2000 --epochs 1 \
+    --resume-from outputs/adapter_fast --lr 1e-4 --dev-limit 200 \
+    --output outputs/adapter_fast
+```
+
+Re-running `03_train.py` without `--limit` still does the full run and overwrites `outputs/adapter`.
+
 ### First-run checklist
 
 1. After step 2, open `data/processed/build_report.json`. `skipped_verses` lists verses where the morphology file and quran.com disagree on the word count; these are left out. A handful is expected. Hundreds means something is wrong.
-2. Check `train_token_lengths` in the same report. `03_train.py` drops any example longer than `--max-length` (default 2560 tokens) and prints how many. If `p99` is above 2560, lower `CHUNK_SIZE` or `CONTEXT_PAD` in `gloss/paths.py` and rebuild. The 2560 default is an estimate; vocalised Arabic tokenises badly and the real lengths are unknown until this step runs.
+2. Check `train_token_lengths` in the same report. Measured values are median 672, p95 888, p99 964, max 1367 tokens, so the smoke run with `--max-length 1536` dropped nothing; the script default is 2560. These lengths were measured with the Qwen2.5 tokenizer named in the build command, so recheck them if the dataset is rebuilt with Qwen3.5.
 3. Read ten lines of `train.jsonl` by eye. Check that `gloss` and `seg` have the same number of `-` separated parts and that `lit` looks sensible.
 4. If training runs out of memory: `--batch-size 2 --grad-accum 8`.
 
-Training time is not known. A rough guess for about 10,000 examples and 3 epochs on a 24 GB card is several hours. Run the 200-example smoke test and extrapolate from its speed before committing to the full run.
+Training time scales almost linearly with example-passes: the smoke test was about 12.6 min for 200 examples end to end (roughly 2.8 s/example). Approximate costs on this card: 1000 examples/1 epoch ~1 h, 2000/1 ~1.7 h, 3000/1 ~2.4 h, full 9131/3 ~20–30 h. `--max-length 1536` dropped no examples in the smoke run; lowering `--dev-limit` to 200 saves about 1–2 min per evaluation.
 
 ## Evaluation
 
@@ -166,6 +186,26 @@ Training time is not known. A rough guess for about 10,000 examples and 3 epochs
 - `ctx_chrf`: chrF between predicted and gold contextual glosses
 
 Baselines are the same base model with no adapter, zero-shot and with three in-context examples. The gap between them and the fine-tuned model is the measured contribution of fine-tuning.
+
+Results so far, all overall on the same 300-example / 2001-word subset (few-shot pending):
+
+| Metric | Fine-tuned (`fast`) | Zero-shot |
+|---|---:|---:|
+| parsed | 100.0% | 99.2% |
+| seg | 58.97% | 10.39% |
+| seg_bare | 93.50% | 34.48% |
+| root | 96.45% | 18.79% |
+| lemma | 79.61% | 13.34% |
+| lemma_bare | 93.40% | 55.42% |
+| pos | 91.15% | 1.00% |
+| gloss | 72.81% | 10.19% |
+| gloss_morpheme | 82.74% | 9.57% |
+| gloss_stem | 82.07% | 34.37% |
+| lit | 82.86% | 25.19% |
+| ctx | 55.32% | 27.14% |
+| ctx_chrf | 64.32 | 42.71 |
+
+Fine-tuning helps on every field; the largest gains are POS (+90.2 pts) and morpheme-level glossing (+73.2 pts). Vowel restoration is still the weak point: exact `seg` is 59.0% but `seg_bare` is 93.5%. Both models do better on Uthmani input than on bare input.
 
 ## Stage 2: bias audit
 
@@ -192,18 +232,27 @@ One word worth showing by hand: in 5:6 the corpus tags أَرْجُلَكُمْ 
 - **Words with two stems** (563, such as مِمَّا) take their root, lemma and `lit` from the first stem that has a root.
 - **Reading tradition.** The corpus follows the Hafs reading. Other canonical readings differ in some vowels and therefore in some glosses.
 
-## Suggested plan for the week
+## Remaining work (time-boxed, revised 2026-11-26)
 
-| Day | Work |
-|---|---|
-| 1 | Install, run steps 1 and 2, go through the first-run checklist, fix what breaks |
-| 2 | Smoke-test training, then start the full run |
-| 3 | Evaluate the fine-tuned model and both baselines |
-| 4 | Gloss the non-Quranic samples, hand-check them, optionally annotate a few as gold |
-| 5 | Run translation and audit, read the report critically |
-| 6 | Write up results and limitations |
-| 7 | Buffer |
+The original week-long plan assumed a 2026-11-21 deadline, which has passed. The full 3-epoch run is optional; the reduced path below targets about 4–6 hours of GPU time instead of a day or more. "Similar results" is a hypothesis until the quick evaluation in step 2 is run — the numbers must decide whether more training is worth it.
+
+| Priority | Work | Rough effort |
+|---|---|---|
+| 1 | **Done (2026-11-26).** Trained on 2000 examples for 1 epoch with batch 1/grad-accum 8 in 80 min; train loss 0.118, eval loss 0.074. Saved to `outputs/adapter_fast`. This needed `triton-windows` + `flash-linear-attention` in the venv; without them Qwen3.5 silently falls back to very slow reference kernels. | done |
+| 2 | Fine-tuned quick eval on 300 examples **done**: parsed 100%, root 96.5%, gloss_morpheme 82.7%, ctx_chrf 64.3; `seg_bare` 93.5% versus `seg` 59.0%. Zero-shot done (2026-11-30): parsed 99.2%, root 18.8%, gloss_morpheme 9.6%, ctx_chrf 42.7. The 3-shot baseline was restarted after an interruption and is still running; compare all three before deciding on more training. | in progress |
+| 3 | Only if step 2 says it is worth it: continue with `--offset 2000 --resume-from outputs/adapter_fast --lr 1e-4 --limit 2000 --epochs 1` on fresh examples, then re-evaluate. Cheaper than restarting a 3-epoch run. | 0–1.7 h GPU |
+| 4 | Full test-set metrics once the stopping point is chosen. | ~0.5 h |
+| 5 | `04_infer.py` on all 12 OOD samples, inspect by eye, optionally hand-annotate a few so there is a number outside the Quran. | 0.5 day |
+| 6 | `06_translate.py`, then `07_bias_audit.py` **without** `--no-llm` so the LLM translations and judge are included; read a sample of judgements by hand. | 0.5–1 day |
+| 7 | Write-up: results, limitations, licensing/attribution, and the explicit statement that 19 terms is a demonstration, not a statistical result. | 1 day |
 
 ## Change log
 
 - 2026-11-14: Initial implementation of both stages written. Nothing executed.
+- 2026-11-18: Ran steps 1 and 2 locally. All 6236 verses aligned with zero skips; build_report.json written. Pure-Python stages (gloss/, schema/, bias audit) exercise-tested.
+- 2026-11-26: Status updated against the files on disk. Data pipeline and pure-Python stages are done; only the 200-example training smoke test, one inference sample and a keyword-only (`--no-llm`) audit exist. Full training, evaluation, OOD glossing, LLM translation/audit and write-up remain.
+- 2026-11-26: Added `--offset` and `--resume-from` to `scripts/03_train.py` for staged, time-boxed training. Revised the plan around a 2000-example/1-epoch first stage with evaluation-based stopping instead of the full 3-epoch run.
+- 2026-11-26: Set up `.venv` with CUDA torch 2.9.0+cu126, transformers 5.24.1, peft 0.22.0, triton-windows and flash-linear-attention. Ran the 2000-example/1-epoch stage in 80 min (train loss 0.118, eval loss 0.074) and saved `outputs/adapter_fast`.
+- 2026-11-26: Quick fine-tuned evaluation on 300 test examples done (`outputs/eval/fast`): parsed 100%, root 96.5%, gloss_morpheme 82.7%, ctx_chrf 64.3. Baselines on the same subset started.
+- 2026-11-30: Zero-shot baseline finished (`outputs/eval/zeroshot`): parsed 99.2%, root 18.8%, gloss_morpheme 9.6%, ctx_chrf 42.7. Fine-tuning beats it on every metric.
+- 2026-11-30: The 3-shot baseline died at 68/75 batches when its background shell was torn down. Relaunched as a detached process writing to `outputs/eval/fewshot3_restart.err.log`; results still pending.

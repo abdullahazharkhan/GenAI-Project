@@ -6,13 +6,25 @@ the prompt. The adapter is saved to outputs/adapter.
     python scripts/03_train.py
     python scripts/03_train.py --epochs 2 --batch-size 2 --grad-accum 8
     python scripts/03_train.py --limit 200 --epochs 1      # quick smoke test
+
+Reduced-time run (about 1.7 h on this card, 2000 examples, one epoch):
+
+    python scripts/03_train.py --limit 2000 --epochs 1 --dev-limit 200 \
+        --output outputs/adapter_fast
+
+If the metrics are nearly flat but you want more, continue on fresh examples
+without paying for the first stage again:
+
+    python scripts/03_train.py --offset 2000 --limit 2000 --epochs 1 \
+        --resume-from outputs/adapter_fast --lr 1e-4 --dev-limit 200 \
+        --output outputs/adapter_fast
 """
 import argparse
 import sys
 from pathlib import Path
 
 import torch
-from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_training
 from transformers import AutoModelForCausalLM, Trainer, TrainingArguments
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -26,8 +38,9 @@ LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", 
 def encode(example, tokenizer, max_length):
     """Tokenise one chat example and mask the prompt out of the loss."""
     messages = example["messages"]
-    prompt = tokenizer.apply_chat_template(messages[:-1], tokenize=False, add_generation_prompt=True)
-    full = tokenizer.apply_chat_template(messages, tokenize=False)
+    from gloss.modeling import apply_chat_template
+    prompt = apply_chat_template(tokenizer, messages[:-1], tokenize=False, add_generation_prompt=True)
+    full = apply_chat_template(tokenizer, messages, tokenize=False)
     if not full.startswith(prompt):
         full = prompt + messages[-1]["content"] + tokenizer.eos_token
     prompt_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]
@@ -39,8 +52,10 @@ def encode(example, tokenizer, max_length):
 
 
 class EncodedDataset(torch.utils.data.Dataset):
-    def __init__(self, path, tokenizer, max_length, limit=None):
+    def __init__(self, path, tokenizer, max_length, limit=None, offset=0):
         rows = read_jsonl(path)
+        if offset:
+            rows = rows[offset:]
         if limit:
             rows = rows[:limit]
         encoded = [encode(r, tokenizer, max_length) for r in rows]
@@ -80,16 +95,18 @@ def main():
     parser.add_argument("--lora-r", type=int, default=16)
     parser.add_argument("--lora-alpha", type=int, default=32)
     parser.add_argument("--no-4bit", action="store_true", help="load the base model in bf16 instead of 4-bit")
-    parser.add_argument("--limit", type=int, default=None, help="use only the first N training examples")
+    parser.add_argument("--limit", type=int, default=None, help="use only N training examples (after --offset); the file is already shuffled")
+    parser.add_argument("--offset", type=int, default=0, help="skip the first N training examples, for staged runs")
+    parser.add_argument("--resume-from", default=None, help="continue training from an existing PEFT adapter directory")
     parser.add_argument("--dev-limit", type=int, default=400)
     parser.add_argument("--seed", type=int, default=13)
     args = parser.parse_args()
 
     tokenizer = load_tokenizer(args.model)
     tokenizer.padding_side = "right"
-    train = EncodedDataset(TRAIN, tokenizer, args.max_length, args.limit)
+    train = EncodedDataset(TRAIN, tokenizer, args.max_length, args.limit, args.offset)
     dev = EncodedDataset(DEV, tokenizer, args.max_length, args.dev_limit)
-    print(f"train examples: {len(train)} (dropped as too long: {train.dropped}); dev: {len(dev)}")
+    print(f"train examples: {len(train)} (offset {args.offset}, dropped as too long: {train.dropped}); dev: {len(dev)}")
 
     kwargs = {"device_map": "auto", "torch_dtype": torch.bfloat16}
     if not args.no_4bit:
@@ -101,10 +118,14 @@ def main():
         model.enable_input_require_grads()
     else:
         model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
-    model = get_peft_model(model, LoraConfig(
-        r=args.lora_r, lora_alpha=args.lora_alpha, lora_dropout=0.05, bias="none",
-        task_type="CAUSAL_LM", target_modules=LORA_TARGETS,
-    ))
+    if args.resume_from:
+        model = PeftModel.from_pretrained(model, args.resume_from, is_trainable=True)
+        print(f"resumed adapter from {args.resume_from}")
+    else:
+        model = get_peft_model(model, LoraConfig(
+            r=args.lora_r, lora_alpha=args.lora_alpha, lora_dropout=0.05, bias="none",
+            task_type="CAUSAL_LM", target_modules=LORA_TARGETS,
+        ))
     model.print_trainable_parameters()
 
     trainer = Trainer(
@@ -117,11 +138,11 @@ def main():
             gradient_accumulation_steps=args.grad_accum,
             learning_rate=args.lr,
             lr_scheduler_type="cosine",
-            warmup_ratio=0.03,
+            warmup_steps=0,
             max_grad_norm=1.0,
             bf16=True,
             gradient_checkpointing=True,
-            group_by_length=True,
+            # group_by_length=True,  # not supported in this transformers version
             logging_steps=20,
             eval_strategy="epoch",
             save_strategy="epoch",

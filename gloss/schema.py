@@ -66,10 +66,15 @@ def build_messages(context_words, target_words, gold_words=None, shots=None):
     return messages
 
 
+import re as _re
+
+
 def parse_output(text):
     """Tolerant parser for the model's answer. Returns a list of dicts that have an int 'i'."""
+    # Strip chain-of-thought blocks emitted by reasoning models.
+    text = _re.sub(r"<think>.*?</think>", "", text or "", flags=_re.S | _re.I)
     rows = []
-    for line in (text or "").splitlines():
+    for line in text.splitlines():
         line = line.strip().rstrip(",")
         start, end = line.find("{"), line.rfind("}")
         if start < 0 or end <= start:

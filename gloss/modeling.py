@@ -12,6 +12,14 @@ def quantization_config():
     )
 
 
+def apply_chat_template(tokenizer, messages, **kwargs):
+    """apply_chat_template, disabling thinking on models that support it (e.g. Qwen3.x)."""
+    try:
+        return tokenizer.apply_chat_template(messages, enable_thinking=False, **kwargs)
+    except TypeError:
+        return tokenizer.apply_chat_template(messages, **kwargs)
+
+
 def load_tokenizer(model_name):
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     if tokenizer.pad_token is None:
@@ -46,7 +54,7 @@ def generate_chat(model, tokenizer, conversations, max_new_tokens, batch_size=4,
         max_new_tokens = [max_new_tokens] * len(conversations)
     tokenizer.padding_side = "left"
     prompts = [
-        tokenizer.apply_chat_template(c, tokenize=False, add_generation_prompt=True)
+        apply_chat_template(tokenizer, c, tokenize=False, add_generation_prompt=True)
         for c in conversations
     ]
     # Batch prompts of similar length together to waste less padding.

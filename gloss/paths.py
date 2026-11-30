@@ -23,7 +23,7 @@ TEST = PROCESSED / "test.jsonl"
 CONTESTED_TERMS = DATA / "contested_terms.json"
 OOD_SAMPLES = DATA / "ood" / "classical_samples.tsv"
 
-DEFAULT_MODEL = "Qwen/Qwen2.5-7B-Instruct"
+DEFAULT_MODEL = r"C:\Users\23K-0691\Desktop\GenAI-Project\models\qwen3.5-9b"
 ADAPTER_DIR = OUTPUTS / "adapter"
 
 # Chunking: how many words the model glosses per request, and how many
