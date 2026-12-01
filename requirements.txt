@@ -6,3 +6,4 @@ bitsandbytes>=0.44
 sacrebleu>=2.4
 requests>=2.31
 tqdm>=4.66
+flask>=3.0

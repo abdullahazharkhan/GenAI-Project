@@ -5,3 +5,5 @@ data/raw/
 data/processed/
 outputs/
 models/
+node_modules/
+web/frontend/dist/

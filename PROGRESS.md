@@ -12,6 +12,7 @@ Last updated: 2026-12-01. Deadline in the proposal: about 2026-11-21 (passed as 
 | Dataset builder (ETL) | Done (2026-11-18): 6236 verses, 77429 words, 0 skipped, 5089 lexicon entries; 9131/505/2118 train/dev/test examples |
 | QLoRA training script | Smoke test done (2026-11-18): 200 examples, 1 epoch, train loss 0.332, eval loss 0.215, about 12.6 min. Reduced run done (2026-11-26): 2000 examples, 1 epoch, batch 1/grad-accum 8, 80 min, train loss 0.118, eval loss 0.074, saved to `outputs/adapter_fast`. `outputs/adapter` is still the smoke adapter; the full 3-epoch run remains unnecessary unless the metrics say otherwise. |
 | Inference script | Smoke-tested on one sample (`outputs/inference/glosses.jsonl`); the 12 OOD samples in `data/ood/classical_samples.tsv` are **not** glossed yet |
+| Web interface | Done (2026-12-01): Flask API + React/Tailwind UI in `web/`. Takes Arabic input, returns direct and gloss-constrained translations, and shows each word's root, lemma, POS, gloss, literal meaning and alternates on click. Tested on 1:1. |
 | Evaluation and baselines | Fine-tuned quick eval done (2026-11-26): `outputs/eval/fast`, 300 test examples, 2001 words, parsed 100%, root 96.5%, gloss_morpheme 82.7%, ctx_chrf 64.3. Zero-shot done (2026-11-30): `outputs/eval/zeroshot`, same subset, parsed 99.2%, root 18.8%, gloss_morpheme 9.6%, ctx_chrf 42.7. Few-shot 3-shot done (2026-12-01): `outputs/eval/fewshot3`, parsed 99.7%, root 58.7%, gloss_morpheme 36.0%, ctx_chrf 45.3. Fine-tuning beats both baselines on every metric. |
 | Stage 2: constrained translation | Done (2026-12-01): 18 contested verses translated both ways with the gold gloss, 18 rows in `outputs/translations.jsonl`. Constrained outputs are more literal but bracket use is inconsistent: 8 bracketed spans across the 18 constrained verses versus 3 in the direct ones. |
 | Stage 2: bias audit | Keyword-only run done (2026-11-18, `--no-llm`): `outputs/audit/report.md`, 114 term × translation pairs. Rendering extraction and the LLM judge are `n/a`/empty; this is the skeleton, not the full audit. |
@@ -109,6 +110,10 @@ gloss/
   schema.py       system prompt, user prompt, target format, output parser, chunking
   modeling.py     model loading and batched greedy generation
   pipeline.py     gloss any passage, attach alternates, render a table
+  translate.py    shared direct/constrained translation prompts
+web/
+  server.py       Flask API and static file server
+  frontend/       React + Tailwind UI (Vite)
 scripts/
   01_download_data.py    fetch morphology, word-by-word glosses, translations
   02_build_dataset.py    build verses.jsonl, lexicon.json, train/dev/test.jsonl
@@ -144,7 +149,13 @@ python scripts/04_infer.py                         # glosses the non-Quranic sam
 
 python scripts/06_translate.py
 python scripts/07_bias_audit.py
+
+# web interface (Flask API + React/Tailwind)
+cd web/frontend && npm install && npm run build && cd ../..
+python web/server.py
 ```
+
+Then open <http://127.0.0.1:5000>.
 
 Steps 1 and 2 need no GPU and can be run on any machine. `07_bias_audit.py --no-llm` also runs without one.
 
@@ -261,3 +272,4 @@ The original week-long plan assumed a 2026-11-21 deadline, which has passed. The
 - 2026-12-01: Died again at 74/75 after a harness server restart. Added per-batch checkpointing and `--resume` to `scripts/05_evaluate.py` (via `on_batch` in `gloss/modeling.py`) and relaunched under a Windows scheduled task so restarts no longer lose progress.
 - 2026-12-01: 3-shot baseline finished (`outputs/eval/fewshot3`): parsed 99.7%, root 58.7%, gloss_morpheme 36.0%, ctx_chrf 45.3. Fine-tuning beats zero-shot and 3-shot on every metric; the baseline comparison step is complete.
 - 2026-12-01: Ran Stage 2 translation on the 18 contested verses with the gold gloss (`outputs/translations.jsonl`). Direct and constrained outputs differ substantially, but constrained bracket use is sparse (8 bracketed spans total), so the audit must measure actual bracket use rather than assume the instruction was followed.
+- 2026-12-01: Added the local web interface (`web/server.py`, React + Tailwind frontend). It glosses with `outputs/adapter_fast`, translates with the adapter disabled, and exposes clickable word roots and senses. Tested end to end on 1:1.

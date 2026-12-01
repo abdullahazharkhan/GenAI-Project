@@ -20,43 +20,8 @@ from gloss.lexicon import Lexicon  # noqa: E402
 from gloss.modeling import generate_chat, load_model  # noqa: E402
 from gloss.paths import ADAPTER_DIR, CONTESTED_TERMS, DEFAULT_MODEL, LEXICON, OUTPUTS, VERSES  # noqa: E402
 from gloss.pipeline import gloss_passages  # noqa: E402
+from gloss.translate import constrained_messages, direct_messages, gloss_table, translation_budget  # noqa: E402
 from gloss.utils import load_verses, read_json, write_jsonl  # noqa: E402
-
-DIRECT_SYSTEM = "You are a translator of Classical Arabic. Output only the English translation."
-CONSTRAINED_SYSTEM = ("You are a translator of Classical Arabic who works strictly from an "
-                      "interlinear gloss. Output only the English translation.")
-CONSTRAINED_RULES = """Translate this Classical Arabic passage into English using the interlinear gloss below.
-Rules:
-1. Render each word with the core meaning given in the gloss. Do not replace it with a figurative, explanatory or doctrinal interpretation.
-2. Where other attested senses are listed the word is ambiguous: keep the core meaning and do not settle the ambiguity by adding commentary.
-3. Put every word you add for English grammar in [square brackets].
-4. Follow the grammar shown in the gloss (person, number, tense, voice, case)."""
-
-
-def gloss_table(words, lexicon):
-    """One line per word. The contextual gloss (ctx) is deliberately left out:
-    it already contains one tradition's choice of sense."""
-    lines = []
-    for w in words:
-        lit = w.get("lit") or "?"
-        others = [s for s in lexicon.lookup(w.get("lemma") or "", w.get("root") or "")["senses"]
-                  if s.lower() != lit.lower()][:5]
-        line = f"{w['i']}. {w['ar']} | {w.get('gloss') or '?'} | core: {lit}"
-        if others:
-            line += " | also attested: " + "; ".join(others)
-        lines.append(line)
-    return "\n".join(lines)
-
-
-def direct_messages(arabic):
-    return [{"role": "system", "content": DIRECT_SYSTEM},
-            {"role": "user", "content": f"Translate this Classical Arabic passage into fluent English.\n\n{arabic}"}]
-
-
-def constrained_messages(arabic, table):
-    return [{"role": "system", "content": CONSTRAINED_SYSTEM},
-            {"role": "user", "content": f"{CONSTRAINED_RULES}\n\nPassage: {arabic}\n\n"
-                                        f"Gloss (word | morpheme gloss | core meaning | other senses):\n{table}"}]
 
 
 def main():
@@ -91,7 +56,7 @@ def main():
     arabic = [" ".join(p) for p in passages]
     conversations = [direct_messages(a) for a in arabic]
     conversations += [constrained_messages(a, gloss_table(g, lexicon)) for a, g in zip(arabic, glossed)]
-    budgets = [80 + 14 * len(p) for p in passages] * 2
+    budgets = [translation_budget(len(p)) for p in passages] * 2
 
     def translate():
         return generate_chat(model, tokenizer, conversations, budgets, batch_size=args.batch_size)
