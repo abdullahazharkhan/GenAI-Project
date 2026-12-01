@@ -1,0 +1,360 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------- Page and font ----------
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{microtype}
+\usepackage{setspace}
+\setstretch{1.15}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+% Transliteration characters not covered by default
+\DeclareUnicodeCharacter{02BF}{\textquoteleft}  % ʿ ayn
+\DeclareUnicodeCharacter{02BE}{\textquoteright} % ʾ hamza
+\DeclareUnicodeCharacter{1E0D}{\d{d}}           % ḍ
+\DeclareUnicodeCharacter{1E93}{\d{z}}           % ẓ
+\DeclareUnicodeCharacter{1E24}{\d{H}}           % Ḥ
+\DeclareUnicodeCharacter{1E63}{\d{s}}           % ṣ
+
+% ---------- Structure ----------
+\usepackage{titlesec}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.75em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.75em}{}
+\titlespacing*{\section}{0pt}{14pt}{4pt}
+\titlespacing*{\subsection}{0pt}{10pt}{2pt}
+
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,itemsep=2pt,topsep=2pt,parsep=0pt}
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage{float}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\code}[1]{\textsf{#1}}
+\urlstyle{same}
+\setcounter{tocdepth}{1}
+
+\begin{document}
+
+% ================= Title page =================
+\begin{titlepage}
+\centering
+\vspace*{5cm}
+{\LARGE\bfseries Mitigating Ideological Bias in Religious Text Translation via Fine-Grained Arabic-to-English Interlinear Glossing and LLM Alignment\par}
+\vspace{1.5cm}
+{\large Generative AI -- Course Project Report\par}
+\vspace{2.5cm}
+{\large
+\begin{tabular}{ll}
+Abdullah Azhar Khan & 23K0691 \\[4pt]
+Sarim Ahmed & 23K0703 \\
+\end{tabular}\par}
+\vfill
+{\large November 2026\par}
+\end{titlepage}
+
+% ================= Abstract =================
+\section*{Abstract}
+
+English translations of Classical Arabic religious texts usually collapse a polysemous Arabic word into one fluent English phrase. The translator's interpretive and, at times, sectarian choice is then fixed in the text, and the reader cannot see the readings that were set aside. This project proposes a two-stage generative framework that places a transparent layer between the Arabic source and any English rendering. In the first stage, an open-weight instruction-tuned language model (Qwen2.5-7B-Instruct) is fine-tuned with QLoRA to produce morpheme-level interlinear glosses that follow the Leipzig Glossing Rules: segmentation, root, lemma, part of speech, a gloss line, a context-free literal meaning and a contextual meaning for every word. The training data is built automatically from the expert-annotated Quranic Arabic Corpus and the quran.com word-by-word translation. In the second stage, the gloss is used to constrain an LLM translation, and a bias audit compares how direct LLM translations, gloss-constrained LLM translations and six published English translations render 19 contested words. The data pipeline, training, inference, evaluation and audit code are complete, and fine-tuning is currently running. This report therefore describes the method and the evaluation design; quantitative results will be reported once training finishes.
+
+\vspace{6pt}
+\tableofcontents
+\newpage
+
+% ================= 1 Introduction =================
+\section{Introduction}
+
+\subsection{Problem}
+
+Sacred and classical texts such as the Quran, the Hadith collections and early works of jurisprudence are read in English mostly through translation. Standard neural machine translation systems and general-purpose LLMs are optimised for fluency. For religious text this has a specific cost: Classical Arabic roots are highly polysemous (the classical science of \textit{wujūh wa-al-naẓāʾir} catalogues exactly this), and a fluent rendering must choose one sense. That choice often follows a particular theological tradition. Once it is made, the alternative readings disappear from the English text, and a reader without Arabic has no way to know that a choice was made at all.
+
+A few examples make the problem concrete. The verb \textit{istawā} (20:5, 7:54), said of God and the Throne, is translated as ``rose over'', ``settled on'', ``established Himself'' or ``assumed authority'', and the choice reflects a long debate on anthropomorphism. The word \textit{waliyy} (5:55) is rendered as ``friend'', ``ally'', ``protector'' or ``master'', and the choice bears on Sunni and Shia readings of the verse. In 5:6, the accusative case ending on \textit{arjulakum} (``your feet'') is the grammatical detail that decides whether the feet are washed or wiped in ablution; it is visible in a morphological analysis and invisible in any fluent translation.
+
+\subsection{Proposed solution}
+
+Interlinear glossed text (IGT) is the standard format in linguistics for showing a sentence morpheme by morpheme. Each morpheme is aligned with a label that states its meaning or grammatical function, before any free translation is given. Because the gloss stays close to the form of the source, it delays interpretation and makes it inspectable. This project trains an LLM to produce such glosses for Classical Arabic and then uses the gloss as an intermediate layer for translation and for auditing existing translations.
+
+\subsection{Contributions}
+
+\begin{enumerate}
+  \item An automated ETL pipeline that converts the Quranic Arabic Corpus morphology and the quran.com word-by-word glosses into instruction-tuning pairs in JSONL format, with a Leipzig-style gloss line and a layered per-word output.
+  \item A QLoRA fine-tuning setup for Qwen2.5-7B-Instruct, with evaluation against zero-shot and few-shot baselines of the same base model on held-out surahs.
+  \item A corpus-derived sense inventory that attaches to each word its literal meaning and the other senses attested for its lemma, so that alternative readings are shown next to the contextual one.
+  \item A bias-audit procedure over 19 contested words that compares direct LLM translation, gloss-constrained LLM translation and six published English translations.
+\end{enumerate}
+
+% ================= 2 Background =================
+\section{Background and Related Work}
+
+\subsection{Interlinear glossed text}
+
+An IGT example has three lines: the source text (optionally segmented into morphemes), an aligned gloss line, and a free translation. In the gloss line, lexical morphemes are written in lowercase (\code{name}), grammatical morphemes in small capitals or uppercase (\code{GEN}, \code{PL}), fused categories are joined with a period (\code{3PL.M}), and morpheme boundaries are marked with a hyphen. These conventions are codified in the Leipzig Glossing Rules.
+
+\subsection{GlossLM}
+
+Our base paper is GlossLM (Ginn et al., 2024), which compiled the largest corpus of IGT to date (over 450k examples in 1.8k languages), normalised its most frequent grammatical labels to the UniMorph schema, and continually pretrained a ByT5 model on it. GlossLM treats glossing as a text-to-text problem: the model receives a transcription, an optional translation and a flag for whether the input is segmented, and generates the gloss line. Its main findings relevant to us are that (i) generative models can perform joint segmentation and glossing on unsegmented input, the harder ``closed track'' setting; (ii) multilingual pretraining helps most when monolingual training data is small; and (iii) generative models tend to borrow lexical items from the translation when predicting lexical glosses. GlossLM evaluates with morpheme accuracy, word accuracy and chrF++.
+
+\subsection{How this project differs}
+
+We adopt GlossLM's text-to-text framing and its evaluation metrics, but differ in three ways. First, we fine-tune a decoder-only instruction-tuned LLM with LoRA instead of an encoder-decoder byte-level model, which lets us use structured prompts and a multi-field output. Second, we work on a single, morphologically rich language with a large expert-annotated corpus, so the data problem is format conversion rather than scarcity. Third, the goal is not language documentation but transparency: the gloss is used downstream to constrain translation and to audit interpretive choices. Following GlossLM's observation about translation leakage, our model does \emph{not} receive an English translation as input.
+
+% ================= 3 Data =================
+\section{Data}
+
+\subsection{Sources}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}P{4.6cm}P{3.8cm}L@{}}
+\toprule
+Source & Used for & Notes \\
+\midrule
+Quranic Arabic Corpus morphology v0.4 (Leeds; Arabic-script version) & Segmentation, roots, lemmas, POS and morphological features & 77,429 words in 130,030 segments. 563 words contain two stems. \\
+quran.com API v4, word-by-word English & Contextual gloss (\code{ctx}); Uthmani and standard-spelling word forms & Public endpoint. \\
+tanzil.net English translations & Bias audit only & Sahih International, Pickthall, Yusuf Ali, Shakir, Arberry, Hilali--Khan. \\
+Hand-selected classical passages & Zero-shot test outside the Quran & Six Hadith, two legal maxims, one line of pre-Islamic poetry, three constructed polysemy tests. \\
+\bottomrule
+\end{tabularx}
+\caption{Data sources.}
+\end{table}
+
+\subsection{Deviation from the proposal: MASAQ}
+
+The proposal named the MASAQ dataset as a second source. It is not used in the current pipeline. MASAQ is distributed only as a manual download, and the Quranic Arabic Corpus already supplies every field the gloss requires (segmentation, root, lemma, POS and features). MASAQ's main additional value is syntactic-role annotation, which could be added later as one more output field.
+
+\subsection{Train, development and test split}
+
+Random verse-level splits leak information because neighbouring verses share phrases. Whole surahs are therefore assigned to train, development (about 4\% of words) or test (about 8\% of words) with a fixed random seed, and the surah lists are saved with the build report. Verses where the morphology file and quran.com disagree on word count are excluded.
+
+% ================= 4 Method =================
+\section{Method: Stage 1 -- Interlinear Glossing}
+
+\subsection{Layered output}
+
+Choosing a meaning from context is itself an act of interpretation, which seems to conflict with the goal of avoiding interpretive flattening. We resolve this by producing several layers per word and keeping all of them visible. The objective layers are taken directly from the corpus; the contextual layer is the model's interpretive choice and is labelled as such.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}P{1.6cm}LP{3.4cm}@{}}
+\toprule
+Field & Content & Nature \\
+\midrule
+\code{seg}   & Word split into vocalised morphemes, joined by hyphens & Objective \\
+\code{root}  & Arabic root letters & Objective \\
+\code{lemma} & Dictionary form & Objective \\
+\code{pos}   & One part-of-speech tag per morpheme & Objective \\
+\code{gloss} & Leipzig-style gloss line aligned with \code{seg} & Objective \\
+\code{lit}   & Context-free core meaning of the lemma & Corpus-derived \\
+\code{ctx}   & Meaning in this context & Interpretive \\
+\code{alts}  & Other senses of the lemma attested elsewhere in the corpus & Looked up, not generated \\
+\bottomrule
+\end{tabularx}
+\caption{Per-word output fields.}
+\end{table}
+
+For example, the first word of 1:1, \textit{bismi}, is represented as: \code{seg} = \textit{bi-smi}, \code{root} = s-m-w, \code{lemma} = \textit{ism}, \code{pos} = P-N, \code{gloss} = \code{PREP-name.M.GEN}, \code{lit} = ``name'', \code{ctx} = ``In (the) name''.
+
+The model generates the first seven fields as one JSON line per word. \code{alts} is attached afterwards from a lexicon file. This keeps the generated output short and makes every alternative reading traceable to corpus evidence rather than to the model.
+
+\subsection{Gloss conventions}
+
+The gloss line follows the Leipzig Glossing Rules with two simplifications: every morpheme boundary is written with a hyphen (clitic boundaries are not distinguished with ``=''), and multi-word lexical meanings are joined with an underscore. Stems are glossed as \code{meaning.CATEGORIES}; prefixes, suffixes and pronoun clitics receive grammatical labels only. The label inventory includes aspect and mood (\code{PFV IPFV IMP PASS IND SBJV JUSS}), participles and verbal nouns (\code{ACT.PTCP PASS.PTCP VN}), case and definiteness (\code{NOM ACC GEN INDF}), person--number--gender bundles such as \code{3PL.M}, derived verb forms II--XII as Roman numerals, and prefix labels such as \code{CONJ DEF PREP RESUM EMPH Q VOC FUT}. The mapping from corpus features to labels is deterministic and written against the corpus's actual tag inventory.
+
+\subsection{Literal meaning and alternative senses}
+
+No ready-made English sense dictionary is keyed to the corpus, so one is derived from the data. For each lemma, all of its contextual glosses across the Quran are collected; translator insertions in parentheses are removed; function words contributed by clitics are stripped (``and their hearts'' becomes ``hearts''); and inflected English forms are grouped with a light stemmer. The most frequent group becomes \code{lit} and the remaining groups become \code{alts}. This is a heuristic: \code{lit} means ``most frequent meaning in the Quran'', which is not always the etymological core, and irregular English forms are not merged.
+
+\subsection{Input variants}
+
+The Quran is fully vocalised and written in Uthmani orthography, while Hadith and legal texts are usually unvocalised and use standard spelling. A model trained only on Uthmani text would not transfer. Each training example is therefore presented in one of three forms, chosen at random: Uthmani (40\%), standard spelling with vowels (30\%), and standard spelling without vowels (30\%). The target is always the fully vocalised analysis, so on bare input the model must also restore the vowels. The test set contains every chunk twice, in Uthmani and in bare form, so both conditions are measured separately.
+
+\subsection{Prompt format and chunking}
+
+Each request glosses at most 10 words and shows up to 15 words of surrounding context on each side. Words are given as a numbered list and the answer refers to them by number, because some single Uthmani words are written as two words in standard spelling. A single module defines the system prompt, the user prompt, the target format and the output parser, and is shared by training, evaluation and inference so that the three cannot drift apart.
+
+\subsection{Model and training configuration}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}P{5.2cm}L@{}}
+\toprule
+Setting & Value \\
+\midrule
+Base model & Qwen2.5-7B-Instruct \\
+Method & QLoRA (4-bit base model, LoRA adapters) \\
+LoRA rank / alpha / dropout & 16 / 32 / 0.05 \\
+LoRA target modules & \code{q\_proj, k\_proj, v\_proj, o\_proj, gate\_proj, up\_proj, down\_proj} \\
+Loss & Computed on the answer tokens only \\
+Learning rate & $2\times10^{-4}$, cosine schedule, 3\% warm-up \\
+Batch size & 4 per device, gradient accumulation 4 (effective 16) \\
+Epochs & 3 \\
+Maximum sequence length & 2,560 tokens \\
+Precision & bf16 compute, gradient checkpointing \\
+Hardware & Single 24 GB GPU \\
+\bottomrule
+\end{tabularx}
+\caption{Fine-tuning configuration.}
+\end{table}
+
+Qwen2.5-7B-Instruct was chosen over Llama-3-8B because it fits on a 24 GB card with room for long sequences and has good Arabic tokenizer coverage. The code accepts any Hugging Face chat model, so the comparison can be repeated with another base model.
+
+% ================= 5 Stage 2 =================
+\section{Method: Stage 2 -- Constrained Translation and Bias Audit}
+
+\subsection{Constrained translation}
+
+Each verse containing a contested word is translated twice by the untuned base model: once directly from the Arabic, and once from the gloss, with instructions to keep core meanings, not to resolve ambiguity with commentary, and to bracket any added words. The gloss given to the translator deliberately omits the \code{ctx} field, because \code{ctx} already contains one tradition's choice. By default the gold gloss from the corpus is used; the fine-tuned glosser's output can be substituted to test the full pipeline end to end.
+
+\subsection{Bias audit}
+
+The two LLM translations and the six published translations are then treated identically. For each contested word in each translation:
+
+\begin{enumerate}
+  \item The base model, acting as a judge, quotes the English phrase that renders the word and labels it literal, interpretive or omitted.
+  \item The quoted phrase is matched against a hand-written list of readings for that word (for \textit{istawā}: rose, settled, established, took control), each marked as the core lexical reading or not.
+  \item The share of bracketed text in the verse is measured as a simple count of translator insertions.
+\end{enumerate}
+
+The output is one table per translation (how often it is literal, how often it takes a core or a non-core reading, and how much it inserts) and one table per term showing every translator's rendering side by side. The hypothesis under test is that gloss-constrained translation is literal more often than direct translation.
+
+\subsection{Contested terms}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}P{1.4cm}P{3.4cm}L@{}}
+\toprule
+Verse & Word & Readings considered \\
+\midrule
+4:34   & \textit{wa-ḍribūhunna}   & strike; softened by an added qualifier; separate / leave \\
+4:34   & \textit{qawwāmūn}        & maintainers; protectors; in charge / authority \\
+20:5   & \textit{istawā}          & rose; settled; established; figurative: took control \\
+7:54   & \textit{istawā}          & as 20:5 \\
+48:10  & \textit{yadu (Allāh)}    & hand; figurative: power / support \\
+38:75  & \textit{bi-yadayya}      & hands; figurative: power \\
+68:42  & \textit{sāq}             & shin / leg; figurative: severity \\
+55:27  & \textit{wajhu (rabbika)} & face; figurative: self / essence \\
+75:23  & \textit{nāẓira}          & looking; waiting / expecting \\
+5:55   & \textit{waliyyukum}      & friend; ally; protector / guardian; master / authority \\
+5:51   & \textit{awliyāʾ}         & friends; allies; protectors / patrons \\
+2:30   & \textit{khalīfa}         & successor; vicegerent / deputy; ruler \\
+3:19   & \textit{al-islām}        & submission; proper name of the religion \\
+4:157  & \textit{shubbiha (lahum)}& it was made to appear so; someone was made to resemble him; it was made doubtful \\
+3:7    & \textit{taʾwīlihi}       & interpretation; hidden / final meaning \\
+2:255  & \textit{kursiyyuhu}      & seat / footstool; throne; figurative: knowledge / sovereignty \\
+24:31  & \textit{bi-khumurihinna} & coverings; veils; head coverings \\
+4:24   & \textit{istamtaʿtum}     & enjoy / benefit; temporary marriage made explicit \\
+4:1    & \textit{nafsin (wāḥida)} & soul / self; person / being \\
+\bottomrule
+\end{tabularx}
+\caption{The 19 contested words used in the bias audit. Locations and roots were checked against the morphology file.}
+\end{table}
+
+% ================= 6 Evaluation =================
+\section{Evaluation Design}
+
+\subsection{Metrics}
+
+The glossing model is evaluated on the held-out test surahs, separately for Uthmani and bare input and overall:
+
+\begin{itemize}
+  \item \textbf{Parse rate}: share of words for which the model produced a valid line.
+  \item \textbf{Exact match} for each field: \code{seg}, \code{root}, \code{lemma}, \code{pos}, \code{gloss}, \code{lit}, \code{ctx}; and for \code{seg} and \code{lemma} again with vowels ignored.
+  \item \textbf{Morpheme accuracy} of the gloss line, position by position, which is the main GlossLM metric.
+  \item \textbf{Stem accuracy}: accuracy on the lexical part of the gloss only.
+  \item \textbf{chrF} between predicted and gold contextual glosses, which, as GlossLM notes, is more forgiving of small character differences than exact match.
+\end{itemize}
+
+\subsection{Baselines}
+
+The baselines are the same base model with no adapter, run zero-shot and with three in-context examples. The difference between these and the fine-tuned model is the measured contribution of fine-tuning.
+
+\subsection{Generalisation outside the Quran}
+
+The fine-tuned model is also run on the non-Quranic passages (Hadith, legal maxims and poetry). There is no gold annotation for these, so they are inspected by hand. Three constructed sentences use the word \textit{ʿayn} in three senses (eye, water spring, spy) to check whether \code{ctx} changes with context while \code{lit} and \code{alts} stay fixed.
+
+% ================= 7 Status =================
+\section{Current Status}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}P{6cm}L@{}}
+\toprule
+Component & Status \\
+\midrule
+Data download & Complete \\
+Dataset construction (ETL to JSONL) & Complete \\
+QLoRA fine-tuning & In progress \\
+Inference on non-Quranic text & Code complete; waiting for trained adapter \\
+Evaluation and baselines & Code complete; waiting for trained adapter \\
+Constrained translation & Code complete; waiting for trained adapter \\
+Bias audit & Code complete; waiting for translations \\
+\bottomrule
+\end{tabularx}
+\caption{Project status at the time of submission.}
+\end{table}
+
+Fine-tuning is running at the time of writing, so no quantitative results are reported here. With the instructor's permission, this report is submitted before the results. The evaluation metrics, baseline comparisons, out-of-domain examples and bias-audit tables described above will be added once training and evaluation finish.
+
+% ================= 8 Limitations =================
+\section{Limitations}
+
+\begin{itemize}
+  \item \textbf{Memorisation.} The base model has seen the Quran and its translations during pretraining, so scores on held-out surahs will overstate how well it glosses unseen text. The surah-level split reduces this effect but does not remove it.
+  \item \textbf{No gold data outside the Quran.} Hadith, legal and poetic samples can only be judged by inspection unless a subset is annotated by hand in the same format.
+  \item \textbf{The contextual gold comes from one word-by-word translation} and inherits that translator's choices. For this reason the audit relies on \code{lit} and \code{alts}, not on \code{ctx}.
+  \item \textbf{The judge is the same base model} that produced the LLM translations and has its own tendencies. Keyword matching is a second, independent check, though a crude one; both will be reported alongside a manual sample.
+  \item \textbf{The contested-term readings were written for this project} and have not yet been reviewed by a specialist in Quranic exegesis. Nineteen terms make a demonstration, not a statistical result.
+  \item \textbf{Two-stem words} (563 cases) take their root, lemma and literal meaning from the first stem that has a root.
+  \item \textbf{Reading tradition.} The corpus follows the Ḥafṣ reading; other canonical readings differ in some vowels and therefore in some glosses.
+\end{itemize}
+
+% ================= 9 Ethics =================
+\section{Ethical Considerations}
+
+The project does not claim to produce a ``correct'' or neutral interpretation of any religious text. Its aim is narrower: to make the interpretive choices in translation visible and checkable. The contextual layer remains an interpretation, and it is labelled as one. Automatically generated glosses can contain errors and should be used with human scholarly review, not as a replacement for it. All data sources will be cited, and their licence terms will be checked before the dataset or the adapter is released.
+
+% ================= 10 Conclusion =================
+\section{Conclusion}
+
+We have designed and implemented a two-stage framework for transparent Arabic-to-English glossing of religious text. The first stage converts an expert-annotated morphological corpus into layered, Leipzig-style instruction data and fine-tunes Qwen2.5-7B-Instruct with QLoRA to produce it. The second stage uses the gloss to constrain translation and audits how 19 contested words are rendered across LLM and published translations. The pipeline is complete and fine-tuning is in progress. The final submission will add the evaluation against zero-shot and few-shot baselines, qualitative results on non-Quranic text, and the bias-audit tables.
+
+% ================= References =================
+\section*{References}
+\addcontentsline{toc}{section}{References}
+
+\begin{enumerate}[label={[\arabic*]},leftmargin=2.2em,itemsep=4pt]
+  \item M. Ginn, L. Tjuatja, T. He, E. Rice, G. Neubig, A. Palmer and L. Levin. GlossLM: A Massively Multilingual Corpus and Pretrained Model for Interlinear Glossed Text. \textit{arXiv:2403.06399}, 2024.
+  \item K. Dukes and N. Habash. Morphological Annotation of Quranic Arabic. In \textit{Proceedings of LREC}, 2010. Quranic Arabic Corpus, University of Leeds.
+  \item B. Comrie, M. Haspelmath and B. Bickel. The Leipzig Glossing Rules: Conventions for Interlinear Morpheme-by-Morpheme Glosses. Max Planck Institute for Evolutionary Anthropology, 2008.
+  \item E. J. Hu, Y. Shen, P. Wallis, Z. Allen-Zhu, Y. Li, S. Wang, L. Wang and W. Chen. LoRA: Low-Rank Adaptation of Large Language Models. In \textit{Proceedings of ICLR}, 2022.
+  \item T. Dettmers, A. Pagnoni, A. Holtzman and L. Zettlemoyer. QLoRA: Efficient Finetuning of Quantized LLMs. In \textit{Advances in NeurIPS}, 2023.
+  \item Qwen Team. Qwen2.5 Technical Report. \textit{arXiv:2412.15115}, 2024.
+  \item M. Popović. chrF: Character n-gram F-score for Automatic MT Evaluation. In \textit{Proceedings of the Tenth Workshop on Statistical Machine Translation}, 2015.
+  \item J. Sylak-Glassman. The Composition and Use of the Universal Morphological Feature Schema (UniMorph Schema). Johns Hopkins University, 2016.
+  \item Quran.com API v4, word-by-word translation. \url{https://quran.com}.
+  \item Tanzil Project, Quran translations. \url{https://tanzil.net}.
+\end{enumerate}
+
+\end{document}
