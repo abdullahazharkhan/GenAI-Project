@@ -1,0 +1,7 @@
+# Short non-Quranic passages: Musnad Ahmad, one other hadith, a legal maxim, and a poetry line.
+# Format: id <TAB> source <TAB> text. Lines starting with # are ignored.
+ahmad-21403	Musnad Ahmad 21403	اتق الله حيثما كنت وأتبع السيئة الحسنة تمحها وخالق الناس بخلق حسن
+ahmad-8316	Musnad Ahmad 8316	من سلك طريقا يلتمس فيه علما سهل الله له طريقا إلى الجنة
+muslim-nasiha	Sahih Muslim, الدين النصيحة	الدين النصيحة
+maxim-yaqin	Legal maxim (qawaid fiqhiyya)	اليقين لا يزول بالشك
+poetry-imru	Imru al-Qays, Muallaqa, opening line	قفا نبك من ذكرى حبيب ومنزل بسقط اللوى بين الدخول فحومل
