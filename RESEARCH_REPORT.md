@@ -1,0 +1,391 @@
+# Fine-Grained Arabic-to-English Interlinear Glossing with QLoRA
+
+**Project:** Mitigating Ideological Bias in Religious Text Translation via Fine-Grained Arabic-to-English Interlinear Glossing and LLM Alignment  
+**Project IDs:** 23K0703, 23K0691  
+**Report date:** 2026-12-01  
+**Model:** Qwen3.5-9B, 4-bit QLoRA adapter `outputs/adapter_fast`
+
+## Abstract
+
+This report evaluates a fine-tuned Arabic glossing model against two untuned baselines on a held-out set of 300 examples and 2,001 words. The fine-tuned adapter reaches 96.45% root accuracy, 82.74% morpheme-level gloss accuracy, and 64.32 chrF on contextual glosses. The zero-shot base model reaches 18.79%, 9.57%, and 42.71 on the same metrics. The three-shot base model reaches 58.67%, 35.99%, and 45.28. Fine-tuning therefore improves every reported field, with the largest gains in exact gloss match (+52.72 points over three-shot), morpheme gloss accuracy (+46.75), lemma accuracy (+39.93), and root accuracy (+37.78).
+
+The fine-tuned adapter is a glosser, not a separately trained translator. In the translation comparison, the base translator is kept fixed. The experimental condition is the fine-tuned gloss layer feeding the constrained translator; the baseline is the same base model translating directly. Some qualitative translation cases show where the constrained path preserves a lexical or grammatical distinction that the direct translation drops.
+
+**Key findings**
+
+- Fine-tuning improves every reported field over zero-shot and three-shot prompting.
+- The strongest absolute gains over three-shot are exact gloss (+52.72 points), morpheme gloss (+46.75), lemma (+39.93), and root (+37.78).
+- Against zero-shot, the largest gains are part of speech (+90.15), root (+77.66), morpheme gloss (+73.17), lemma (+66.27), and exact gloss (+62.62).
+- The model parses every gold word, but exact vocalisation remains the main weakness: `seg` is 58.97% and `seg_bare` is 93.50%.
+- Uthmani input is easier than bare input, but the fine-tuned model still reaches 95.52% root and 80.42% morpheme gloss on bare input.
+- The translation case studies show improved lexical transparency in some cases, not improved fluency.
+- A small Sahih al-Bukhari check shows that the direct translator remains strong outside the Quran, while the gloss layer still makes specific errors on particles and verb forms.
+
+## 1. Research question
+
+A fluent translation hides its lexical choices. When an Arabic word has several attested senses, a translator selects one and the reader cannot see the alternatives. This project tests whether a compact, locally trained glossing layer can make those choices visible without replacing the translator.
+
+The evaluation asks three questions:
+
+1. Can a 4-bit QLoRA adapter produce usable interlinear glosses for Quranic Arabic?
+2. How much does fine-tuning improve over zero-shot and three-shot prompting?
+3. When the fine-tuned gloss is fed to a constrained translator, does the output preserve source distinctions better than direct translation?
+
+## 2. Data
+
+| Item | Value |
+|---|---:|
+| Aligned verses | 6,236 |
+| Words | 77,429 |
+| Lexicon entries | 5,089 |
+| Training examples | 9,131 |
+| Development examples | 505 |
+| Test examples | 2,118 |
+| Evaluation subset | 300 examples |
+| Evaluation words | 2,001 |
+| Uthmani evaluation words | 1,063 |
+| Bare evaluation words | 938 |
+
+The split is by surah, not by verse, to reduce leakage from neighbouring verses. Training examples use three input forms: Uthmani spelling, ordinary spelling with vowels, and ordinary spelling without vowels. The evaluation subset contains each selected chunk in both Uthmani and bare form.
+
+The source data comes from the Quranic Arabic Corpus morphology file, quran.com word-by-word English, and tanzil.net translations. The corpus follows the Hafs reading. See `PROGRESS.md` for source and licence notes.
+
+## 3. Model and training
+
+| Setting | Value |
+|---|---|
+| Base model | Qwen3.5-9B |
+| Quantisation | 4-bit QLoRA |
+| LoRA rank | 16 |
+| LoRA alpha | 32 |
+| Training examples | 2,000 |
+| Epochs | 1 |
+| Batch size | 1 |
+| Gradient accumulation | 8 |
+| Learning rate | 2e-4 |
+| Maximum sequence length | 2,560 |
+| Seed | 13 |
+| Dropped for length | 0 |
+| Training loss | 0.1184 |
+| Evaluation loss | 0.0744 |
+| Training runtime | 4,783.07 s (79.7 min) |
+| Evaluation runtime | 131.00 s |
+| Hardware | NVIDIA RTX 4000 Ada, 20 GB VRAM |
+
+The adapter was trained on 2,000 of the 9,131 available training examples. The full 3-epoch run was not completed. The reported results therefore measure a deliberately time-boxed training run, not the maximum capacity of the dataset.
+
+The model sees at most 10 target words per request and up to 15 words of context on each side. It outputs one JSON object per word with `seg`, `root`, `lemma`, `pos`, `gloss`, `lit`, and `ctx`. Alternate senses are attached after generation from the lexicon, not generated by the model.
+
+## 4. Metrics
+
+All values except `words` are percentages. `ctx_chrf` is chrF multiplied by 100.
+
+| Metric | Meaning |
+|---|---|
+| `parsed` | Share of gold words for which the model produced a line |
+| `seg` | Exact match of the vocalised morpheme segmentation |
+| `seg_bare` | Exact match of segmentation after removing vowels |
+| `root` | Exact match of the Arabic root |
+| `lemma` | Exact match of the vocalised lemma |
+| `lemma_bare` | Exact match of the lemma after removing vowels |
+| `pos` | Exact match of the part-of-speech tag string |
+| `gloss` | Exact match of the full Leipzig-style gloss line |
+| `gloss_morpheme` | Position-wise morpheme accuracy of the gloss line |
+| `gloss_stem` | Accuracy on the lexical stem part of the gloss only |
+| `lit` | Exact match of the context-free core meaning |
+| `ctx` | Exact match of the contextual English gloss |
+| `ctx_chrf` | Character n-gram F-score against the gold contextual gloss |
+
+## 5. Overall results
+
+The same 300-example, 2,001-word subset is used for all three models.
+
+| Metric | Fine-tuned | Zero-shot | 3-shot | Fine-tuned vs 3-shot |
+|---|---:|---:|---:|---:|
+| words | 2,001 | 2,001 | 2,001 | n/a |
+| parsed | 100.00 | 99.20 | 99.70 | +0.30 |
+| seg | 58.97 | 10.39 | 29.24 | +29.73 |
+| seg_bare | 93.50 | 34.48 | 64.57 | +28.93 |
+| root | 96.45 | 18.79 | 58.67 | +37.78 |
+| lemma | 79.61 | 13.34 | 39.68 | +39.93 |
+| lemma_bare | 93.40 | 55.42 | 75.51 | +17.89 |
+| pos | 91.15 | 1.00 | 55.32 | +35.83 |
+| gloss | 72.81 | 10.19 | 20.09 | +52.72 |
+| gloss_morpheme | 82.74 | 9.57 | 35.99 | +46.75 |
+| gloss_stem | 82.07 | 34.37 | 46.30 | +35.77 |
+| lit | 82.86 | 25.19 | 45.78 | +37.08 |
+| ctx | 55.32 | 27.14 | 32.98 | +22.34 |
+| ctx_chrf | 64.32 | 42.71 | 45.28 | +19.04 |
+
+Fine-tuning wins on every metric. Against the stronger three-shot baseline, the largest gains are exact gloss (+52.72), morpheme gloss (+46.75), lemma (+39.93), root (+37.78), literal meaning (+37.08), part of speech (+35.83), and gloss stem (+35.77). The smallest gain is parsed (+0.30), but the fine-tuned model already parses every gold word.
+
+The gap between exact segmentation and bare segmentation is the main remaining weakness. Exact `seg` is 58.97%, while `seg_bare` is 93.50%. The model usually identifies the morphemes but does not always restore the correct vowels. This is consistent with the input design: the model must restore vocalisation on bare input.
+
+## 6. Results by input variant
+
+### Fine-tuned `adapter_fast`
+
+| Metric | All | Uthmani | Bare |
+|---|---:|---:|---:|
+| words | 2,001 | 1,063 | 938 |
+| parsed | 100.00 | 100.00 | 100.00 |
+| seg | 58.97 | 65.48 | 51.60 |
+| seg_bare | 93.50 | 95.39 | 91.36 |
+| root | 96.45 | 97.27 | 95.52 |
+| lemma | 79.61 | 81.00 | 78.04 |
+| lemma_bare | 93.40 | 94.26 | 92.43 |
+| pos | 91.15 | 92.38 | 89.77 |
+| gloss | 72.81 | 75.73 | 69.51 |
+| gloss_morpheme | 82.74 | 84.79 | 80.42 |
+| gloss_stem | 82.07 | 84.02 | 79.87 |
+| lit | 82.86 | 84.67 | 80.81 |
+| ctx | 55.32 | 56.54 | 53.94 |
+| ctx_chrf | 64.32 | 65.55 | 62.90 |
+
+### Zero-shot base
+
+| Metric | All | Uthmani | Bare |
+|---|---:|---:|---:|
+| words | 2,001 | 1,063 | 938 |
+| parsed | 99.20 | 99.34 | 99.04 |
+| seg | 10.39 | 16.37 | 3.62 |
+| seg_bare | 34.48 | 32.55 | 36.67 |
+| root | 18.79 | 18.16 | 19.51 |
+| lemma | 13.34 | 12.51 | 14.29 |
+| lemma_bare | 55.42 | 56.16 | 54.58 |
+| pos | 1.00 | 0.75 | 1.28 |
+| gloss | 10.19 | 10.25 | 10.13 |
+| gloss_morpheme | 9.57 | 9.72 | 9.41 |
+| gloss_stem | 34.37 | 35.28 | 33.33 |
+| lit | 25.19 | 26.06 | 24.20 |
+| ctx | 27.14 | 26.53 | 27.83 |
+| ctx_chrf | 42.71 | 44.54 | 40.55 |
+
+### Three-shot base
+
+| Metric | All | Uthmani | Bare |
+|---|---:|---:|---:|
+| words | 2,001 | 1,063 | 938 |
+| parsed | 99.70 | 99.62 | 99.79 |
+| seg | 29.24 | 35.28 | 22.39 |
+| seg_bare | 64.57 | 69.90 | 58.53 |
+| root | 58.67 | 57.76 | 59.70 |
+| lemma | 39.68 | 40.64 | 38.59 |
+| lemma_bare | 75.51 | 76.39 | 74.52 |
+| pos | 55.32 | 57.86 | 52.45 |
+| gloss | 20.09 | 19.94 | 20.26 |
+| gloss_morpheme | 35.99 | 37.81 | 33.92 |
+| gloss_stem | 46.30 | 47.27 | 45.21 |
+| lit | 45.78 | 46.66 | 44.78 |
+| ctx | 32.98 | 33.11 | 32.84 |
+| ctx_chrf | 45.28 | 46.52 | 43.84 |
+
+All three models do better on Uthmani input than on bare input. For the fine-tuned model, the drop from Uthmani to bare is 13.88 points on exact segmentation, 4.37 on morpheme gloss, and 2.65 on chrF. The drop is smaller on root (1.75) and lemma (2.96). The adapter therefore learns morphology that survives missing vowels, but exact vocalisation remains the weak point.
+
+## 7. Word-level examples
+
+These examples are drawn from the held-out evaluation subset. They are illustrative, not a random sample. The aggregate metrics are the primary evidence.
+
+### 7.1 Root, lemma, and noun analysis: 20:53, word 2
+
+Gold word: `ٱل-سَّمَآءِ` ("the sky")
+
+| Model | Root | Lemma | POS | Gloss | Context |
+|---|---|---|---|---|---|
+| Gold | سمو | سَماء | DET-N | DEF-heavens.F.GEN | the sky |
+| Fine-tuned | سمو | سَماء | DET-N | DEF-heavens.F.GEN | the sky |
+| Zero-shot | س-م-ء | not shown | not shown | the-sky | from the sky |
+| 3-shot | سمي | not shown | not shown | PREP-DEF-sky.F.GEN | from the sky |
+
+The fine-tuned model matches the gold analysis. Zero-shot writes a consonantal root and drops the definite article from the gloss. Three-shot uses the wrong root and adds a preposition that is not in the word.
+
+### 7.2 Proper name and case: 22:52, word 4
+
+Gold word: `ٱل-شَّيْطَٰنُ` ("the Shaitaan")
+
+| Model | Root | Lemma | POS | Gloss | Context |
+|---|---|---|---|---|---|
+| Gold | شطن | شَيْطان | DET-PN | DEF-shaitaan.M.NOM | the Shaitaan |
+| Fine-tuned | شطن | شَيْطان | DET-PN | DEF-shaitaan.M.NOM | the Shaitaan |
+| Zero-shot | ش-ي-ط | not shown | not shown | the-devil | the devil |
+| 3-shot | شيطان | not shown | not shown | devil.M.GEN | devil |
+
+The fine-tuned model preserves the proper-name gloss and the nominative case. Both baselines normalise the word to "devil", and three-shot assigns the genitive case.
+
+### 7.3 Participle and plural case: 20:76, word 1
+
+Gold word: `خَٰلِدِينَ` ("abiding forever")
+
+| Model | Root | Lemma | POS | Gloss | Context |
+|---|---|---|---|---|---|
+| Gold | خلد | خالِد | N | abide_forever.ACT.PTCP.M.PL.ACC | abiding forever |
+| Fine-tuned | خلد | خالِد | N | abide_forever.ACT.PTCP.M.PL.ACC | abiding forever |
+| Zero-shot | خ-ل-د | not shown | not shown | eternal-PL-ACC | eternal ones (in them) |
+| 3-shot | خلد | not shown | not shown | live.IPFV.3PL.M-3PL.M | living |
+
+The fine-tuned model identifies the active participle and the accusative plural. Three-shot treats the form as an imperfect verb, which changes the aspect and the syntactic role.
+
+### 7.4 Function word isolation: 20:53, word 1
+
+Gold word: `مِنَ` ("from")
+
+| Model | Root | Lemma | POS | Gloss | Context |
+|---|---|---|---|---|---|
+| Gold | (none) | مِن | P | from | from |
+| Fine-tuned | (none) | مِن | P | from | from |
+| Zero-shot | (none) | not shown | not shown | from-the-earth | from the earth |
+| 3-shot | سمي | not shown | not shown | PREP-DEF-sky.F.GEN | from the sky |
+
+The fine-tuned model isolates the preposition. Zero-shot attaches the following noun to the gloss. Three-shot hallucinates the root of "sky" and a definite noun that belongs to the next word.
+
+## 8. Translation case studies
+
+The translation comparison keeps the base translator fixed. The direct condition receives only the Arabic passage. The constrained condition receives the Arabic passage plus the interlinear gloss. The fine-tuned adapter is used only to produce the gloss and is disabled during translation. The gold-gloss constrained output is shown as a reference upper bound.
+
+These cases were selected because they expose a lexical decision that direct translation can hide. The first and third are clear gains. The second is a mixed result: the constrained output is clearer in English, but the fine-tuned gloss chooses a non-core reading. The constrained outputs are quoted with punctuation normalised. The claim is transparency, not fluency.
+
+### 8.1 2:30: successor or vicegerent
+
+Source term: `خَلِيفَةً` (khalīfa), root `خلف`.
+
+The contested-term list marks "successor" as the core lexical reading and "vicegerent" as an interpretive rendering.
+
+**Base direct:** "And [recall] when your Lord said to the angels, 'Indeed, I will place a vicegerent upon the earth.' They said, 'Will You place therein one who will cause corruption therein and shed blood, while we glorify You and sanctify You?' He said, 'Indeed, I know that which you do not know.'"
+
+**Fine-tuned gloss + constrained:** "and when your lord said to the angels, indeed I am making in the earth a successor; they said, will you place in it one who spreads corruption in it and spills the blood, and we glorify you with all praise and hallow for you? he said, indeed I know what you do not know."
+
+**Gold gloss + constrained (reference):** "and when your lord said to the angels, indeed I am making in the earth a successor; they said, will you place in it one who spreads corruption in it and sheds blood, and we glorify with your praise and sanctify for you? he said, indeed I know what you do not know."
+
+The fine-tuned gloss for `خَلِيفَةً` is `successor.F.INDF.ACC`, with literal `successor` and contextual `a successor`. The direct translation chooses "vicegerent". The constrained translation keeps "successor". The sentence is less polished, but the core lexical choice is visible.
+
+### 8.2 2:255: Kursi and divine fatigue, a mixed result
+
+Source terms: `كُرْسِيُّهُ` (kursiyyuhu), root `كرس`; `يَـئُودُهُ` (yaʾūduhu), root `أود`.
+
+**Base direct:** "His Kursi extends over the heavens and the earth, and His preservation of both tires Him not."
+
+**Fine-tuned gloss + constrained:** "His throne encompasses the heavens and the earth, and He does not tire of guarding them."
+
+**Gold gloss + constrained (reference):** "His seat encompasses the heavens and the earth, and He does not tire of guarding them."
+
+The fine-tuned gloss for `كُرْسِيُّهُ` is `throne.M.NOM-3SG.M`, with literal `throne` and contextual `His Throne`. The direct translation leaves "Kursi" untranslated and renders the final clause awkwardly. The constrained output fixes the final clause, but it translates the contested noun as "throne", which the contested-term list marks as a non-core reading. The core reading is "seat / chair / footstool". This case is a gain in English clarity and a loss in lexical transparency for the contested noun. The gold-gloss reference shows the intended core choice, "seat".
+
+### 8.3 68:42: leg or feet
+
+Source term: `سَاقٍ` (sāq), root `سوق`.
+
+**Base direct:** "On the Day when their feet will be exposed, and they will be called to prostrate, but they will not be able to."
+
+**Fine-tuned gloss + constrained:** "on the day [the] removal [of] the legs and [they] are called to the prostration but [they] are not able."
+
+**Gold gloss + constrained (reference):** "on the day [the] shins [are] removed and [they] are called to the prostrate [but] not able."
+
+The fine-tuned gloss for `سَاقٍ` is `legs.M.INDF.GEN`, with literal `legs` and contextual `(the) legs`. The direct translation changes the body part to "feet". The constrained translation uses "legs", which falls inside the core "shin / leg" reading. The gold-gloss reference uses "shins". The grammar is rough, but the source body part is preserved.
+
+### 8.4 Summary of the translation cases
+
+| Verse | Base direct choice | Fine-tuned constrained choice | Result |
+|---|---|---|---|
+| 2:30 | vicegerent | successor | clear gain: core reading preserved |
+| 2:255 | Kursi; "preservation ... tires Him not" | throne; "does not tire of guarding" | mixed: verbal clarity improved, core "seat" not preserved |
+| 68:42 | feet | legs | clear gain: core body part preserved |
+
+The pattern is mixed. The constrained path exposes the lexical decision and often moves closer to the source, but it does not guarantee the core reading. The 2:255 case shows that the fine-tuned gloss can still choose a doctrinally familiar non-core term. The correct claim is transparency with visible errors, not automatic bias removal.
+
+### 8.5 Out-of-domain check: Sahih al-Bukhari
+
+This is a qualitative check, not a scored evaluation. Seven short Sahih al-Bukhari passages were passed through the web pipeline. The base translator was kept fixed. The inputs are in `data/ood/bukhari_samples.tsv`; the full output is in `outputs/ood_bukhari_test.jsonl`.
+
+| ID | Arabic | Base direct | Fine-tuned gloss + constrained |
+|---|---|---|---|
+| Bukhari 1 | إنما الأعمال بالنيات وإنما لكل امرئ ما نوى | Actions are but by intentions, and every person shall have only what they intended. | Indeed the deeds by the intentions, indeed for every man what he intends. |
+| Bukhari 8 | بني الإسلام على خمس | Islam is based on five pillars. | [was] constructed Islam on five. |
+| Bukhari 5027 | خيركم من تعلم القرآن وعلمه | The best of you are those who learn the Qur'an and teach it. | Degenerated into a pipe-separated gloss list. |
+| Bukhari 6018 | من كان يؤمن بالله واليوم الآخر فليقل خيرا أو ليصمت | Whoever believes in Allah and the Last Day, let him speak good or remain silent. | who used to believe in Allah and the hereafter, let him say good or let him be silent. |
+| Bukhari 6114 | لا تغضب | Do not be angry. | do not become angry |
+| Bukhari and Muslim 13 | لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه | None of you truly believes until he wishes for his brother what he wishes for himself. | not believe anyone of you until he loves for his brother what he loves for his soul. |
+| Bukhari and Muslim 10 | المسلم من سلم المسلمون من لسانه ويده | The Muslim is one from whom the Muslims are safe, from his tongue and his hand. | The muslim is the one from whom the muslims are free from harm from his tongue and his hand. |
+
+The direct translations are fluent and accurate for all seven passages. The constrained translations are usually understandable but more literal, and one case failed completely: Bukhari 5027 produced `best of you | who | learn | the quran | and taught | it` instead of a sentence.
+
+The gloss layer is usable outside the Quran, but it makes specific errors:
+
+- `لا` in Bukhari 6114 is tagged `PRO` and glossed `and_not` / `and not`. It is a negative particle meaning "not".
+- `كان` in Bukhari 6018 is glossed `used.PFV.3SG.M` / `used`. In this construction it is an auxiliary, "was" or "used to".
+- `تعلم` in Bukhari 5027 is glossed `learn.VIII.PFV.3SG.M`. The form is V (`taʿallama`), not VIII.
+- `فليقل` in Bukhari 6018 is glossed `said.IPFV.JUSS.3SG.M`. The jussive means "let him say", not "said".
+- `لسانه` and `يده` in Bukhari and Muslim 10 are glossed as plural `tongues` and `hands`. The source and context are singular.
+- `خيرا` in Bukhari 6018 is glossed `better.M.SG.INDF.ACC` / `better`. In context it means "good".
+
+The model handles the main religious vocabulary correctly: `الله`, `الإسلام`, `القرآن`, and `المسلم` all receive stable roots and glosses. It also handles pronoun suffixes and most case endings. The main weakness is not the root lexicon but the finer grammatical labels and the constrained translator's formatting.
+
+This check does not change the quantitative results. It shows that the adapter is not limited to Quranic strings, but it also shows why a full out-of-domain benchmark is still needed before making general claims.
+
+## 9. Limitations
+
+- **The adapter is a glosser, not a translator.** The translation comparison keeps the base translator fixed. The measured contribution is the fine-tuned gloss layer, not a separately fine-tuned translation model.
+- **The evaluation subset is 300 examples.** It is large enough to show a clear gap over the baselines, but it is not the full 2,118-example test set.
+- **Training used 2,000 of 9,131 examples.** A longer run or more data may change the absolute numbers.
+- **Memorisation is possible.** The base model has seen the Quran and published translations during pretraining. Held-out surahs reduce but do not remove this risk.
+- **The out-of-domain check is qualitative and small.** Seven Bukhari passages were inspected by hand, but they have no gold glosses and were not scored. Legal maxims and poetry were not tested.
+- **The contextual gloss gold comes from one word-by-word translation.** The model learns that tradition's contextual choices. The bias audit therefore works from `lit` and the alternates, not from `ctx` alone.
+- **The bias audit is incomplete.** The keyword-only audit is a skeleton. The LLM judge has not been run at scale.
+- **Nineteen contested terms are a demonstration, not a statistical result.** The term list was written by hand for this project and has not been reviewed by a specialist.
+- **The bracket instruction is unreliable.** Constrained translations use few brackets, so added English words are not consistently marked.
+- **Vocalisation is the main error source.** Exact segmentation is much lower than bare segmentation, and bare input is harder than Uthmani input.
+
+## 10. Conclusion
+
+The fine-tuned adapter is a clear improvement over both untuned baselines on every reported metric. The strongest results are root recovery, part-of-speech tagging, lemma analysis, and morpheme-level glossing. The model is less reliable on exact vocalisation and contextual English wording, but it still produces a usable interlinear layer.
+
+The qualitative examples show the practical value of the gloss layer. In the successful cases, where the base model normalises a word to a familiar English term, the fine-tuned model preserves the source root, case, or lexical form. When that gloss is fed to the constrained translator, the output can keep distinctions that direct translation drops. The trade-off is fluency: constrained translations are often more literal and less grammatical. The correct claim is therefore about transparency, not about beating published translations on fluency.
+
+The small Bukhari check points in the same direction. The base translator remains strong outside the Quran, and the fine-tuned gloss layer is usable, but the finer grammatical labels need work before the system can be presented as a general classical Arabic analyser.
+
+## 11. Reproducibility
+
+Evaluation:
+
+```bash
+python scripts/05_evaluate.py --name fast --adapter outputs/adapter_fast --limit 300
+python scripts/05_evaluate.py --name zeroshot --adapter none --limit 300
+python scripts/05_evaluate.py --name fewshot3 --adapter none --few-shot 3 --limit 300
+```
+
+Training:
+
+```bash
+python scripts/03_train.py --limit 2000 --epochs 1 --dev-limit 200 \
+    --output outputs/adapter_fast
+```
+
+Translation:
+
+```bash
+python scripts/06_translate.py --gloss-source model
+```
+
+Web interface:
+
+```bash
+cd web/frontend && npm install && npm run build && cd ../..
+python web/server.py
+```
+
+## 12. Artifacts
+
+| Artifact | Path |
+|---|---|
+| Fine-tuned adapter | `outputs/adapter_fast` |
+| Fine-tuned metrics | `outputs/eval/fast/metrics.json` |
+| Zero-shot metrics | `outputs/eval/zeroshot/metrics.json` |
+| Three-shot metrics | `outputs/eval/fewshot3/metrics.json` |
+| Fine-tuned predictions | `outputs/eval/fast/predictions.jsonl` |
+| Zero-shot predictions | `outputs/eval/zeroshot/predictions.jsonl` |
+| Three-shot predictions | `outputs/eval/fewshot3/predictions.jsonl` |
+| Gold-gloss translations | `outputs/translations.jsonl` |
+| Bukhari OOD inputs | `data/ood/bukhari_samples.tsv` |
+| Bukhari OOD results | `outputs/ood_bukhari_test.jsonl` |
+| Training log | `outputs/adapter_fast/training_run.json` |
+| Dataset report | `data/processed/build_report.json` |
+| Progress notes | `PROGRESS.md` |

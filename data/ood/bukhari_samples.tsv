@@ -1,0 +1,9 @@
+# Short Sahih al-Bukhari passages for out-of-domain testing.
+# Format: id <TAB> source <TAB> text. Lines starting with # are ignored.
+bukhari-1	Sahih al-Bukhari 1	إنما الأعمال بالنيات وإنما لكل امرئ ما نوى
+bukhari-8	Sahih al-Bukhari 8	بني الإسلام على خمس
+bukhari-5027	Sahih al-Bukhari 5027	خيركم من تعلم القرآن وعلمه
+bukhari-6018	Sahih al-Bukhari 6018	من كان يؤمن بالله واليوم الآخر فليقل خيرا أو ليصمت
+bukhari-6114	Sahih al-Bukhari 6114	لا تغضب
+bukhari-muslim-13	Sahih al-Bukhari and Sahih Muslim	لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه
+bukhari-muslim-10	Sahih al-Bukhari and Sahih Muslim	المسلم من سلم المسلمون من لسانه ويده
