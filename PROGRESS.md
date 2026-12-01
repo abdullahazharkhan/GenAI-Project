@@ -13,7 +13,7 @@ Last updated: 2026-12-01. Deadline in the proposal: about 2026-11-21 (passed as 
 | QLoRA training script | Smoke test done (2026-11-18): 200 examples, 1 epoch, train loss 0.332, eval loss 0.215, about 12.6 min. Reduced run done (2026-11-26): 2000 examples, 1 epoch, batch 1/grad-accum 8, 80 min, train loss 0.118, eval loss 0.074, saved to `outputs/adapter_fast`. `outputs/adapter` is still the smoke adapter; the full 3-epoch run remains unnecessary unless the metrics say otherwise. |
 | Inference script | Smoke-tested on one sample (`outputs/inference/glosses.jsonl`); the 12 OOD samples in `data/ood/classical_samples.tsv` are **not** glossed yet |
 | Evaluation and baselines | Fine-tuned quick eval done (2026-11-26): `outputs/eval/fast`, 300 test examples, 2001 words, parsed 100%, root 96.5%, gloss_morpheme 82.7%, ctx_chrf 64.3. Zero-shot done (2026-11-30): `outputs/eval/zeroshot`, same subset, parsed 99.2%, root 18.8%, gloss_morpheme 9.6%, ctx_chrf 42.7. Few-shot 3-shot done (2026-12-01): `outputs/eval/fewshot3`, parsed 99.7%, root 58.7%, gloss_morpheme 36.0%, ctx_chrf 45.3. Fine-tuning beats both baselines on every metric. |
-| Stage 2: constrained translation | Not run (`outputs/translations.jsonl` does not exist) |
+| Stage 2: constrained translation | Done (2026-12-01): 18 contested verses translated both ways with the gold gloss, 18 rows in `outputs/translations.jsonl`. Constrained outputs are more literal but bracket use is inconsistent: 8 bracketed spans across the 18 constrained verses versus 3 in the direct ones. |
 | Stage 2: bias audit | Keyword-only run done (2026-11-18, `--no-llm`): `outputs/audit/report.md`, 114 term × translation pairs. Rendering extraction and the LLM judge are `n/a`/empty; this is the skeleton, not the full audit. |
 | Write-up | Not started |
 
@@ -211,6 +211,8 @@ Fine-tuning beats both baselines on every field. Against 3-shot, the largest gap
 
 **`06_translate.py`** translates each contested verse twice with the untuned base model: once directly, once from the gloss with instructions to keep core meanings, not to resolve ambiguity with commentary, and to bracket added words. The gloss handed to the translator leaves out `ctx` on purpose, because `ctx` already contains one tradition's choice. By default the gloss is the gold one from the corpus; `--gloss-source model` uses the fine-tuned glosser's output instead.
 
+The first full run is done (2026-12-01): 18 rows in `outputs/translations.jsonl`, using the gold gloss and the untuned base translator. The direct outputs are fluent and close to published-style translations; the constrained outputs track the gloss more closely and are often more literal or ungrammatical. The bracket rule is not followed reliably: the 18 constrained verses contain only 8 bracketed spans in total (the direct ones contain 3), so the audit must measure actual bracket use rather than assume the instruction worked.
+
 **`07_bias_audit.py`** then treats the two LLM outputs and the six published translations alike. For each of the 19 contested words in each translation:
 
 1. The base model, acting as judge, quotes the English phrase that renders the word and labels it literal, interpretive or omitted.
@@ -243,7 +245,7 @@ The original week-long plan assumed a 2026-11-21 deadline, which has passed. The
 | 3 | Only if step 2 says it is worth it: continue with `--offset 2000 --resume-from outputs/adapter_fast --lr 1e-4 --limit 2000 --epochs 1` on fresh examples, then re-evaluate. Cheaper than restarting a 3-epoch run. | 0–1.7 h GPU |
 | 4 | Full test-set metrics once the stopping point is chosen. | ~0.5 h |
 | 5 | `04_infer.py` on all 12 OOD samples, inspect by eye, optionally hand-annotate a few so there is a number outside the Quran. | 0.5 day |
-| 6 | `06_translate.py`, then `07_bias_audit.py` **without** `--no-llm` so the LLM translations and judge are included; read a sample of judgements by hand. | 0.5–1 day |
+| 6 | `06_translate.py` **done** (2026-12-01): 18 contested verses in `outputs/translations.jsonl`. Next, run `07_bias_audit.py` **without** `--no-llm` so the LLM translations and judge are included; read a sample of judgements by hand. | translation done; audit pending |
 | 7 | Write-up: results, limitations, licensing/attribution, and the explicit statement that 19 terms is a demonstration, not a statistical result. | 1 day |
 
 ## Change log
@@ -258,3 +260,4 @@ The original week-long plan assumed a 2026-11-21 deadline, which has passed. The
 - 2026-11-30: The 3-shot baseline died at 68/75 batches when its background shell was torn down. Relaunched as a detached process writing to `outputs/eval/fewshot3_restart.err.log`; results were still pending at that point.
 - 2026-12-01: Died again at 74/75 after a harness server restart. Added per-batch checkpointing and `--resume` to `scripts/05_evaluate.py` (via `on_batch` in `gloss/modeling.py`) and relaunched under a Windows scheduled task so restarts no longer lose progress.
 - 2026-12-01: 3-shot baseline finished (`outputs/eval/fewshot3`): parsed 99.7%, root 58.7%, gloss_morpheme 36.0%, ctx_chrf 45.3. Fine-tuning beats zero-shot and 3-shot on every metric; the baseline comparison step is complete.
+- 2026-12-01: Ran Stage 2 translation on the 18 contested verses with the gold gloss (`outputs/translations.jsonl`). Direct and constrained outputs differ substantially, but constrained bracket use is sparse (8 bracketed spans total), so the audit must measure actual bracket use rather than assume the instruction was followed.
