@@ -4,6 +4,7 @@
     python scripts/05_evaluate.py --name zeroshot --adapter none
     python scripts/05_evaluate.py --name fewshot3 --adapter none --few-shot 3
     python scripts/05_evaluate.py --name finetuned --rescore     # recompute metrics, no GPU
+    python scripts/05_evaluate.py --name fewshot3 --adapter none --few-shot 3 --resume  # continue a partial run
 
 Writes outputs/eval/<name>/predictions.jsonl and metrics.json.
 
@@ -105,11 +106,13 @@ def main():
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--no-4bit", action="store_true")
     parser.add_argument("--rescore", action="store_true", help="reuse saved predictions")
+    parser.add_argument("--resume", action="store_true", help="continue from predictions.partial.jsonl")
     parser.add_argument("--seed", type=int, default=13)
     args = parser.parse_args()
 
     out = OUTPUTS / "eval" / args.name
     predictions_path = out / "predictions.jsonl"
+    partial_path = out / "predictions.partial.jsonl"
 
     if args.rescore:
         saved = read_jsonl(predictions_path)
@@ -118,25 +121,44 @@ def main():
         examples = read_jsonl(args.data)
         if args.limit and args.limit < len(examples):
             examples = random.Random(args.seed).sample(examples, args.limit)
+        records = [{"id": e["id"], "variant": e["variant"], "gold": e["gold"], "prediction": None}
+                   for e in examples]
+
+        if args.resume and partial_path.exists():
+            by_id = {row["id"]: row["prediction"] for row in read_jsonl(partial_path)}
+            for record in records:
+                if record["id"] in by_id:
+                    record["prediction"] = by_id[record["id"]]
+            print(f"resumed {sum(r['prediction'] is not None for r in records)}/{len(records)} predictions")
+        else:
+            write_jsonl(partial_path, [])
+
+        pending = [i for i, record in enumerate(records) if record["prediction"] is None]
         shots = few_shot_turns(args.few_shot, args.seed) if args.few_shot else []
         conversations = []
-        for e in examples:
+        for i in pending:
+            e = examples[i]
             messages = [{"role": "system", "content": SYSTEM_PROMPT}]
             for user, assistant in shots:
                 messages += [{"role": "user", "content": user}, {"role": "assistant", "content": assistant}]
             messages.append(e["messages"][1])
             conversations.append(messages)
 
-        from gloss.modeling import generate_chat, load_model
-        adapter = None if args.adapter.lower() == "none" else args.adapter
-        model, tokenizer = load_model(args.model, adapter, load_4bit=not args.no_4bit)
-        predictions = generate_chat(model, tokenizer, conversations,
-                                    [max_new_tokens_for(len(e["gold"])) for e in examples],
-                                    batch_size=args.batch_size)
-        write_jsonl(predictions_path, [
-            {"id": e["id"], "variant": e["variant"], "gold": e["gold"], "prediction": p}
-            for e, p in zip(examples, predictions)
-        ])
+        def checkpoint(done_local, outputs_local):
+            for local_index in done_local:
+                records[pending[local_index]]["prediction"] = outputs_local[local_index]
+            write_jsonl(partial_path, [r for r in records if r["prediction"] is not None])
+
+        if conversations:
+            from gloss.modeling import generate_chat, load_model
+            adapter = None if args.adapter.lower() == "none" else args.adapter
+            model, tokenizer = load_model(args.model, adapter, load_4bit=not args.no_4bit)
+            generate_chat(model, tokenizer, conversations,
+                          [max_new_tokens_for(len(examples[i]["gold"])) for i in pending],
+                          batch_size=args.batch_size, on_batch=checkpoint)
+
+        predictions = [r["prediction"] for r in records]
+        write_jsonl(predictions_path, records)
 
     metrics = score_by_variant(examples, predictions)
     write_json(out / "metrics.json", {"name": args.name, "metrics": metrics})

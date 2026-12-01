@@ -42,11 +42,14 @@ def load_model(model_name, adapter=None, load_4bit=True):
 
 
 @torch.inference_mode()
-def generate_chat(model, tokenizer, conversations, max_new_tokens, batch_size=4, progress=True):
+def generate_chat(model, tokenizer, conversations, max_new_tokens, batch_size=4, progress=True,
+                  on_batch=None):
     """Greedy-decode one answer per conversation.
 
     conversations: list of chat message lists.
     max_new_tokens: an int, or one int per conversation.
+    on_batch: optional callback(completed_indices, outputs) after each batch,
+        used by callers that want to checkpoint partial results.
     """
     from tqdm import tqdm
 
@@ -74,4 +77,6 @@ def generate_chat(model, tokenizer, conversations, max_new_tokens, batch_size=4,
         texts = tokenizer.batch_decode(out[:, enc["input_ids"].shape[1]:], skip_special_tokens=True)
         for i, text in zip(idx, texts):
             outputs[i] = text.strip()
+        if on_batch is not None:
+            on_batch(idx, outputs)
     return outputs
