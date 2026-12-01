@@ -2,7 +2,7 @@
 
 Project: Mitigating Ideological Bias in Religious Text Translation via Fine-Grained Arabic-to-English Interlinear Glossing and LLM Alignment (23K0703, 23K0691).
 
-Last updated: 2026-11-30. Deadline in the proposal: about 2026-11-21 (passed as of this update).
+Last updated: 2026-12-01. Deadline in the proposal: about 2026-11-21 (passed as of this update).
 
 ## Status
 
@@ -12,12 +12,12 @@ Last updated: 2026-11-30. Deadline in the proposal: about 2026-11-21 (passed as 
 | Dataset builder (ETL) | Done (2026-11-18): 6236 verses, 77429 words, 0 skipped, 5089 lexicon entries; 9131/505/2118 train/dev/test examples |
 | QLoRA training script | Smoke test done (2026-11-18): 200 examples, 1 epoch, train loss 0.332, eval loss 0.215, about 12.6 min. Reduced run done (2026-11-26): 2000 examples, 1 epoch, batch 1/grad-accum 8, 80 min, train loss 0.118, eval loss 0.074, saved to `outputs/adapter_fast`. `outputs/adapter` is still the smoke adapter; the full 3-epoch run remains unnecessary unless the metrics say otherwise. |
 | Inference script | Smoke-tested on one sample (`outputs/inference/glosses.jsonl`); the 12 OOD samples in `data/ood/classical_samples.tsv` are **not** glossed yet |
-| Evaluation and baselines | Fine-tuned quick eval done (2026-11-26): `outputs/eval/fast`, 300 test examples, 2001 words, parsed 100%, root 96.5%, gloss_morpheme 82.7%, ctx_chrf 64.3. Zero-shot done (2026-11-30): `outputs/eval/zeroshot`, same subset, parsed 99.2%, root 18.8%, gloss_morpheme 9.6%, ctx_chrf 42.7. Few-shot 3-shot baseline restarted 2026-11-30, interrupted again at 74/75, then relaunched 2026-12-01 under a scheduled task with per-batch checkpointing; still running at the time of writing. |
+| Evaluation and baselines | Fine-tuned quick eval done (2026-11-26): `outputs/eval/fast`, 300 test examples, 2001 words, parsed 100%, root 96.5%, gloss_morpheme 82.7%, ctx_chrf 64.3. Zero-shot done (2026-11-30): `outputs/eval/zeroshot`, same subset, parsed 99.2%, root 18.8%, gloss_morpheme 9.6%, ctx_chrf 42.7. Few-shot 3-shot done (2026-12-01): `outputs/eval/fewshot3`, parsed 99.7%, root 58.7%, gloss_morpheme 36.0%, ctx_chrf 45.3. Fine-tuning beats both baselines on every metric. |
 | Stage 2: constrained translation | Not run (`outputs/translations.jsonl` does not exist) |
 | Stage 2: bias audit | Keyword-only run done (2026-11-18, `--no-llm`): `outputs/audit/report.md`, 114 term × translation pairs. Rendering extraction and the LLM judge are `n/a`/empty; this is the skeleton, not the full audit. |
 | Write-up | Not started |
 
-The pure-Python code and the data pipeline have been executed. Model-side stages have moved past smoke tests: there is a 2000-example adapter, held-out quick metrics for the fine-tuned and zero-shot models, one test gloss and a keyword-only audit, but no OOD results, no LLM translations and no bias claim to report yet. Ordinary first-run bugs are still likely in the unrun stages.
+The pure-Python code and the data pipeline have been executed. Model-side stages have moved past smoke tests: there is a 2000-example adapter, held-out quick metrics for the fine-tuned, zero-shot and 3-shot models, one test gloss and a keyword-only audit, but no OOD results, no LLM translations and no bias claim to report yet. Ordinary first-run bugs are still likely in the unrun stages.
 
 What *was* checked while writing, by looking at the live sources:
 
@@ -187,25 +187,25 @@ Training time scales almost linearly with example-passes: the smoke test was abo
 
 Baselines are the same base model with no adapter, zero-shot and with three in-context examples. The gap between them and the fine-tuned model is the measured contribution of fine-tuning.
 
-Results so far, all overall on the same 300-example / 2001-word subset (few-shot pending):
+Results, all overall on the same 300-example / 2001-word subset:
 
-| Metric | Fine-tuned (`fast`) | Zero-shot |
-|---|---:|---:|
-| parsed | 100.0% | 99.2% |
-| seg | 58.97% | 10.39% |
-| seg_bare | 93.50% | 34.48% |
-| root | 96.45% | 18.79% |
-| lemma | 79.61% | 13.34% |
-| lemma_bare | 93.40% | 55.42% |
-| pos | 91.15% | 1.00% |
-| gloss | 72.81% | 10.19% |
-| gloss_morpheme | 82.74% | 9.57% |
-| gloss_stem | 82.07% | 34.37% |
-| lit | 82.86% | 25.19% |
-| ctx | 55.32% | 27.14% |
-| ctx_chrf | 64.32 | 42.71 |
+| Metric | Fine-tuned (`fast`) | Zero-shot | 3-shot (`fewshot3`) |
+|---|---:|---:|---:|
+| parsed | 100.0% | 99.2% | 99.7% |
+| seg | 58.97% | 10.39% | 29.24% |
+| seg_bare | 93.50% | 34.48% | 64.57% |
+| root | 96.45% | 18.79% | 58.67% |
+| lemma | 79.61% | 13.34% | 39.68% |
+| lemma_bare | 93.40% | 55.42% | 75.51% |
+| pos | 91.15% | 1.00% | 55.32% |
+| gloss | 72.81% | 10.19% | 20.09% |
+| gloss_morpheme | 82.74% | 9.57% | 35.99% |
+| gloss_stem | 82.07% | 34.37% | 46.30% |
+| lit | 82.86% | 25.19% | 45.78% |
+| ctx | 55.32% | 27.14% | 32.98% |
+| ctx_chrf | 64.32 | 42.71 | 45.28 |
 
-Fine-tuning helps on every field; the largest gains are POS (+90.2 pts) and morpheme-level glossing (+73.2 pts). Vowel restoration is still the weak point: exact `seg` is 59.0% but `seg_bare` is 93.5%. Both models do better on Uthmani input than on bare input.
+Fine-tuning beats both baselines on every field. Against 3-shot, the largest gaps are morpheme-level glossing (+46.8 pts), root (+37.8), POS (+35.8) and `ctx_chrf` (+19.0). Vowel restoration is still the weak point: exact `seg` is 59.0% but `seg_bare` is 93.5%. All three models do better on Uthmani input than on bare input.
 
 ## Stage 2: bias audit
 
@@ -239,7 +239,7 @@ The original week-long plan assumed a 2026-11-21 deadline, which has passed. The
 | Priority | Work | Rough effort |
 |---|---|---|
 | 1 | **Done (2026-11-26).** Trained on 2000 examples for 1 epoch with batch 1/grad-accum 8 in 80 min; train loss 0.118, eval loss 0.074. Saved to `outputs/adapter_fast`. This needed `triton-windows` + `flash-linear-attention` in the venv; without them Qwen3.5 silently falls back to very slow reference kernels. | done |
-| 2 | Fine-tuned quick eval on 300 examples **done**: parsed 100%, root 96.5%, gloss_morpheme 82.7%, ctx_chrf 64.3; `seg_bare` 93.5% versus `seg` 59.0%. Zero-shot done (2026-11-30): parsed 99.2%, root 18.8%, gloss_morpheme 9.6%, ctx_chrf 42.7. The 3-shot baseline was restarted after an interruption and is still running; compare all three before deciding on more training. | in progress |
+| 2 | Fine-tuned quick eval on 300 examples **done**: parsed 100%, root 96.5%, gloss_morpheme 82.7%, ctx_chrf 64.3; `seg_bare` 93.5% versus `seg` 59.0%. Zero-shot done (2026-11-30): parsed 99.2%, root 18.8%, gloss_morpheme 9.6%, ctx_chrf 42.7. 3-shot done (2026-12-01): parsed 99.7%, root 58.7%, gloss_morpheme 36.0%, ctx_chrf 45.3. Fine-tuning clearly beats both baselines. | done |
 | 3 | Only if step 2 says it is worth it: continue with `--offset 2000 --resume-from outputs/adapter_fast --lr 1e-4 --limit 2000 --epochs 1` on fresh examples, then re-evaluate. Cheaper than restarting a 3-epoch run. | 0–1.7 h GPU |
 | 4 | Full test-set metrics once the stopping point is chosen. | ~0.5 h |
 | 5 | `04_infer.py` on all 12 OOD samples, inspect by eye, optionally hand-annotate a few so there is a number outside the Quran. | 0.5 day |
@@ -255,5 +255,6 @@ The original week-long plan assumed a 2026-11-21 deadline, which has passed. The
 - 2026-11-26: Set up `.venv` with CUDA torch 2.9.0+cu126, transformers 5.24.1, peft 0.22.0, triton-windows and flash-linear-attention. Ran the 2000-example/1-epoch stage in 80 min (train loss 0.118, eval loss 0.074) and saved `outputs/adapter_fast`.
 - 2026-11-26: Quick fine-tuned evaluation on 300 test examples done (`outputs/eval/fast`): parsed 100%, root 96.5%, gloss_morpheme 82.7%, ctx_chrf 64.3. Baselines on the same subset started.
 - 2026-11-30: Zero-shot baseline finished (`outputs/eval/zeroshot`): parsed 99.2%, root 18.8%, gloss_morpheme 9.6%, ctx_chrf 42.7. Fine-tuning beats it on every metric.
-- 2026-11-30: The 3-shot baseline died at 68/75 batches when its background shell was torn down. Relaunched as a detached process writing to `outputs/eval/fewshot3_restart.err.log`; results still pending.
+- 2026-11-30: The 3-shot baseline died at 68/75 batches when its background shell was torn down. Relaunched as a detached process writing to `outputs/eval/fewshot3_restart.err.log`; results were still pending at that point.
 - 2026-12-01: Died again at 74/75 after a harness server restart. Added per-batch checkpointing and `--resume` to `scripts/05_evaluate.py` (via `on_batch` in `gloss/modeling.py`) and relaunched under a Windows scheduled task so restarts no longer lose progress.
+- 2026-12-01: 3-shot baseline finished (`outputs/eval/fewshot3`): parsed 99.7%, root 58.7%, gloss_morpheme 36.0%, ctx_chrf 45.3. Fine-tuning beats zero-shot and 3-shot on every metric; the baseline comparison step is complete.
