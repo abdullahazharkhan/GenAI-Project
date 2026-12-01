@@ -1,54 +1,22 @@
 import { useRef, useState } from "react";
 
-const SAMPLE = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
+const SAMPLE = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 
 function Spinner() {
   return (
     <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" />
+      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
     </svg>
-  );
-}
-
-function TranslationCard({ label, text, tone }) {
-  const tones = {
-    sky: {
-      box: "border-sky-300/15 bg-sky-300/[0.04]",
-      dot: "bg-sky-300",
-      label: "text-sky-200/80",
-    },
-    amber: {
-      box: "border-amber-300/20 bg-amber-300/[0.05]",
-      dot: "bg-amber-300",
-      label: "text-amber-200/80",
-    },
-  };
-  const t = tones[tone];
-
-  return (
-    <article className={`rounded-3xl border p-5 shadow-xl shadow-black/10 ${t.box}`}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className={`text-[11px] font-semibold uppercase tracking-[0.22em] ${t.label}`}>
-          {label}
-        </h2>
-        <span className={`h-1.5 w-1.5 rounded-full ${t.dot}`} />
-      </div>
-      <p className="mt-3 text-[15px] leading-7 text-slate-200">
-        {text || <span className="text-slate-500">No output.</span>}
-      </p>
-    </article>
   );
 }
 
 function DetailField({ label, children, mono = false }) {
   return (
-    <div className="grid grid-cols-[6.5rem_1fr] gap-3 border-t border-white/5 pt-3 first:border-0 first:pt-0">
-      <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-        {label}
-      </dt>
-      <dd className={`min-w-0 text-sm text-slate-200 ${mono ? "font-mono text-[12px]" : ""}`}>
-        {children || <span className="text-slate-600">—</span>}
+    <div className="grid grid-cols-[5.5rem_1fr] gap-3 border-b border-rule py-2.5 last:border-b-0">
+      <dt className="text-xs font-medium text-muted">{label}</dt>
+      <dd className={`min-w-0 text-sm leading-6 text-ink ${mono ? "font-mono text-[12px]" : ""}`}>
+        {children || <span className="text-muted">Not listed</span>}
       </dd>
     </div>
   );
@@ -57,72 +25,67 @@ function DetailField({ label, children, mono = false }) {
 function WordDetail({ word }) {
   if (!word) {
     return (
-      <aside className="rounded-3xl border border-dashed border-white/10 bg-white/[0.02] p-6 text-sm text-slate-500 lg:sticky lg:top-6">
-        Click a word to see its root, lemma and gloss.
+      <aside className="border-t border-rule py-6 lg:border-l lg:border-t-0 lg:pl-8">
+        <h2 className="text-sm font-semibold text-ink">Word detail</h2>
+        <p className="mt-3 text-sm leading-6 text-muted">
+          Select a word from the passage to see its root, lemma, and attested senses.
+        </p>
       </aside>
     );
   }
 
+  const matchLabels = { lemma: "Matched by lemma", root: "Matched by root" };
+
   return (
-    <aside className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl shadow-black/20 lg:sticky lg:top-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-500">
-            Selected word
-          </p>
-          <p className="arabic mt-1 text-4xl text-slate-50" dir="rtl" lang="ar">
-            {word.ar}
-          </p>
-        </div>
-        <span className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-slate-400">
-          #{word.i}
-        </span>
+    <aside className="border-t border-rule py-6 lg:sticky lg:top-6 lg:self-start lg:border-l lg:border-t-0 lg:pl-8">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-sm font-semibold text-ink">Word detail</h2>
+        <span className="text-xs text-muted">Word {word.i}</span>
       </div>
 
-      <div className="mt-5 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-amber-300/70">
-          Root
-        </p>
-        <p className="arabic mt-1 text-3xl text-amber-200" dir="rtl" lang="ar">
-          {word.root || "—"}
+      <p className="font-arabic mt-4 text-4xl leading-tight text-ink" dir="rtl" lang="ar">
+        {word.ar}
+      </p>
+
+      <div className="mt-5 border-t border-rule pt-4">
+        <p className="text-xs font-medium text-muted">Root</p>
+        <p className="font-arabic mt-1 text-3xl leading-tight text-ink" dir="rtl" lang="ar">
+          {word.root || "Not listed"}
         </p>
       </div>
 
-      <dl className="mt-5 space-y-3">
+      <dl className="mt-4 border-t border-rule">
         <DetailField label="Lemma">
-          <span className="arabic text-lg" dir="rtl" lang="ar">
-            {word.lemma || "—"}
+          <span className="font-arabic text-lg" dir="rtl" lang="ar">
+            {word.lemma || "Not listed"}
           </span>
         </DetailField>
-        <DetailField label="POS" mono>
-          {word.pos || "—"}
+        <DetailField label="Part of speech" mono>
+          {word.pos}
         </DetailField>
         <DetailField label="Gloss" mono>
-          {word.gloss || "—"}
+          {word.gloss}
         </DetailField>
-        <DetailField label="Literal">{word.lit || "—"}</DetailField>
-        <DetailField label="In context">{word.ctx || "—"}</DetailField>
-        <DetailField label="Other senses">
-          {word.alts?.length ? (
-            <span className="flex flex-wrap gap-1.5">
-              {word.alts.map((sense) => (
-                <span
-                  key={sense}
-                  className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-slate-300"
-                >
-                  {sense}
-                </span>
-              ))}
-            </span>
-          ) : (
-            "—"
-          )}
-        </DetailField>
+        <DetailField label="Literal">{word.lit}</DetailField>
+        <DetailField label="In context">{word.ctx}</DetailField>
       </dl>
 
+      <div className="mt-4 border-t border-rule pt-4">
+        <p className="text-xs font-medium text-muted">Other senses</p>
+        {word.alts?.length ? (
+          <ul className="mt-2 space-y-1 text-sm leading-6 text-ink">
+            {word.alts.map((sense) => (
+              <li key={sense}>{sense}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-muted">None listed.</p>
+        )}
+      </div>
+
       {word.alts_level && (
-        <p className="mt-4 border-t border-white/5 pt-3 text-[10px] uppercase tracking-[0.16em] text-slate-600">
-          sense match: {word.alts_level}
+        <p className="mt-4 text-xs text-muted">
+          {matchLabels[word.alts_level] || `Sense match: ${word.alts_level}`}
         </p>
       )}
     </aside>
@@ -157,6 +120,8 @@ export default function App() {
       setResult(payload);
       setSelected(payload.words?.[0] ?? null);
     } catch (err) {
+      setResult(null);
+      setSelected(null);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
@@ -179,112 +144,136 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen overflow-hidden bg-[#070b16] text-slate-100">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_20%_0%,rgba(56,189,248,0.12),transparent_32%),radial-gradient(circle_at_80%_10%,rgba(251,191,36,0.10),transparent_30%)]" />
-      <div className="pointer-events-none fixed inset-0 opacity-[0.18] [background-image:linear-gradient(rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.04)_1px,transparent_1px)] [background-size:48px_48px]" />
-
-      <main className="relative mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
-        <header className="max-w-3xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium tracking-wide text-slate-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.8)]" />
-            Qwen3.5-9B · interlinear gloss
+    <div className="min-h-screen bg-paper text-ink">
+      <main className="mx-auto max-w-5xl px-5 py-8 sm:px-8 lg:py-12">
+        <header className="border-b border-rule pb-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h1 className="font-serif text-3xl tracking-tight text-ink sm:text-4xl">
+                Arabic interlinear
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
+                Enter a passage to read a fluent translation, a gloss-constrained translation,
+                and the root of every word.
+              </p>
+            </div>
+            <p className="text-xs leading-5 text-muted sm:text-right">
+              Gloss model
+              <br />
+              Qwen3.5-9B + adapter_fast
+            </p>
           </div>
-          <h1 className="mt-5 text-4xl font-semibold tracking-[-0.04em] text-slate-50 sm:text-5xl">
-            Arabic, word by word.
-          </h1>
-          <p className="mt-4 max-w-2xl text-[15px] leading-7 text-slate-400">
-            Paste a passage to get a fluent translation and a gloss-constrained one. Every word is
-            analysed; click it to see its root, lemma, grammar and attested senses.
-          </p>
         </header>
 
-        <section className="mt-8 rounded-3xl border border-white/10 bg-white/[0.04] p-4 shadow-2xl shadow-black/20 backdrop-blur sm:p-5">
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor="arabic" className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400">
-              Arabic passage
-            </label>
-            <span className="text-[11px] text-slate-600">Ctrl + Enter to translate</span>
-          </div>
+        <section className="py-6" aria-labelledby="passage-heading" aria-busy={loading}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              translate();
+            }}
+          >
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 id="passage-heading" className="text-sm font-semibold text-ink">
+                Passage
+              </h2>
+              <span className="text-xs text-muted">Ctrl + Enter</span>
+            </div>
 
-          <textarea
-            id="arabic"
-            ref={textareaRef}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={handleKeyDown}
-            dir="rtl"
-            lang="ar"
-            rows={5}
-            spellCheck={false}
-            placeholder="اكتب أو الصق نصًا عربيًا هنا…"
-            className="arabic mt-3 w-full resize-y rounded-2xl border border-white/10 bg-[#050814]/80 p-4 text-2xl leading-loose text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-amber-300/40 focus:ring-2 focus:ring-amber-300/10"
-          />
+            <textarea
+              id="arabic"
+              ref={textareaRef}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={handleKeyDown}
+              dir="rtl"
+              lang="ar"
+              rows={5}
+              required
+              spellCheck={false}
+              aria-describedby="passage-note"
+              placeholder="اكتب أو الصق نصًا عربيًا هنا…"
+              className="font-arabic mt-3 min-h-36 w-full resize-y rounded-sm border border-rule bg-field px-4 py-3 text-2xl leading-loose text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:ring-1 focus:ring-accent"
+            />
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={translate}
-              disabled={loading || !text.trim()}
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {loading ? <Spinner /> : (
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              )}
-              {loading ? "Analysing…" : "Translate"}
-            </button>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <button
+                type="submit"
+                disabled={loading || !text.trim()}
+                className="inline-flex items-center gap-2 rounded-sm bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loading && <Spinner />}
+                {loading ? "Analysing passage" : "Translate"}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setText(SAMPLE)}
-              className="rounded-xl border border-white/10 px-3.5 py-2.5 text-sm text-slate-300 transition hover:border-white/20 hover:bg-white/[0.04]"
-            >
-              Try a sample
-            </button>
+              <button
+                type="button"
+                onClick={() => setText(SAMPLE)}
+                className="text-sm text-muted underline decoration-rule underline-offset-4 transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                Use sample
+              </button>
 
-            <button
-              type="button"
-              onClick={clearAll}
-              className="rounded-xl px-3.5 py-2.5 text-sm text-slate-500 transition hover:text-slate-300"
-            >
-              Clear
-            </button>
+              <button
+                type="button"
+                onClick={clearAll}
+                className="text-sm text-muted underline decoration-rule underline-offset-4 transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                Clear
+              </button>
 
-            {loading && (
-              <span className="ml-auto text-[11px] text-slate-500">
-                First run loads the model; later requests are faster.
+              <span role="status" aria-live="polite" className="sr-only">
+                {loading ? "Analysing passage." : ""}
               </span>
-            )}
-          </div>
+            </div>
+          </form>
+
+          <p id="passage-note" className="mt-3 text-xs leading-5 text-muted">
+            The model loads once at startup. Longer passages take longer.
+          </p>
         </section>
 
         {error && (
-          <div className="mt-4 rounded-2xl border border-rose-400/25 bg-rose-400/[0.08] px-4 py-3 text-sm text-rose-200">
+          <div
+            role="alert"
+            className="mb-6 border border-warm/30 bg-warm/5 px-4 py-3 text-sm leading-6 text-warm"
+          >
             {error}
           </div>
         )}
 
         {result && (
-          <section className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <div className="space-y-6">
-              <div className="grid gap-4 md:grid-cols-2">
-                <TranslationCard label="Direct translation" text={result.direct} tone="sky" />
-                <TranslationCard label="Gloss-constrained" text={result.constrained} tone="amber" />
+          <div className="grid gap-0 border-t border-rule lg:grid-cols-[minmax(0,1fr)_19rem]">
+            <div className="py-6 lg:pr-8">
+              <div className="grid gap-6 md:grid-cols-2">
+                <article>
+                  <h2 className="text-sm font-semibold text-ink">Direct translation</h2>
+                  <p className="mt-1 text-xs text-muted">Arabic only.</p>
+                  <p className="mt-3 font-serif text-lg leading-8 text-ink">
+                    {result.direct || "No output."}
+                  </p>
+                </article>
+
+                <article>
+                  <h2 className="text-sm font-semibold text-ink">
+                    Gloss-constrained translation
+                  </h2>
+                  <p className="mt-1 text-xs text-muted">Arabic plus the interlinear gloss.</p>
+                  <p className="mt-3 font-serif text-lg leading-8 text-ink">
+                    {result.constrained || "No output."}
+                  </p>
+                </article>
               </div>
 
-              <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-xl shadow-black/10">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400">
-                    Word analysis
-                  </h2>
-                  <span className="text-[11px] text-slate-600">{result.words.length} words</span>
+              <div className="mt-8 border-t border-rule pt-6">
+                <div className="flex items-baseline justify-between gap-4">
+                  <h2 className="text-sm font-semibold text-ink">Words</h2>
+                  <span className="text-xs text-muted">{result.words.length} words</span>
                 </div>
-                <p className="mt-2 text-sm text-slate-500">
-                  Click any word to inspect its root and senses.
+                <p className="mt-1 text-sm text-muted">
+                  Select a word to inspect its root and senses.
                 </p>
 
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="mt-4 flex flex-wrap gap-x-3 gap-y-2">
                   {result.words.map((word) => {
                     const active = selected?.i === word.i;
                     return (
@@ -292,16 +281,18 @@ export default function App() {
                         key={word.i}
                         type="button"
                         onClick={() => setSelected(word)}
-                        dir="rtl"
-                        lang="ar"
-                        className={`group inline-flex items-center gap-2 rounded-2xl border px-3 py-2 transition ${
+                        aria-pressed={active}
+                        aria-label={`Word ${word.i}: ${word.ar}`}
+                        className={`border-b-2 px-1 pb-1 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                           active
-                            ? "border-amber-300/50 bg-amber-300/10 text-amber-100"
-                            : "border-white/10 bg-[#050814]/60 text-slate-200 hover:border-white/20 hover:bg-white/[0.04]"
+                            ? "border-accent bg-accent-soft text-ink"
+                            : "border-transparent text-ink/80 hover:border-rule hover:text-ink"
                         }`}
                       >
-                        <span className="arabic text-xl leading-none">{word.ar}</span>
-                        <span className={`text-[10px] ${active ? "text-amber-300/70" : "text-slate-600"}`}>
+                        <span className="font-arabic text-2xl leading-none" dir="rtl" lang="ar">
+                          {word.ar}
+                        </span>
+                        <span className="ml-1.5 align-super text-[10px] text-muted">
                           {word.i}
                         </span>
                       </button>
@@ -312,12 +303,11 @@ export default function App() {
             </div>
 
             <WordDetail word={selected} />
-          </section>
+          </div>
         )}
 
-        <footer className="mt-10 border-t border-white/5 pt-5 text-[11px] leading-5 text-slate-600">
-          Glosses and translations are model-generated. Check the root, literal meaning and
-          alternates before relying on a reading.
+        <footer className="border-t border-rule py-5 text-xs leading-5 text-muted">
+          Model output is a reading aid. Verify the root and attested senses before relying on it.
         </footer>
       </main>
     </div>
