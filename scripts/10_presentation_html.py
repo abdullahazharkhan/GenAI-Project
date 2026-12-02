@@ -1,4 +1,4 @@
-"""Build a self-contained HTML presentation focused on the fine-tuned glosser.
+"""Build a compact, self-contained HTML deck focused on the fine-tuned glosser.
 
 Run:
     .venv\\Scripts\\python.exe scripts\\10_presentation_html.py
@@ -22,6 +22,10 @@ def load_metrics():
     return data
 
 
+def load_jsonl(path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
 def fmt(value):
     return f"{value:.2f}"
 
@@ -30,15 +34,14 @@ def stat(value, label):
     return f'<div class="stat"><strong>{escape(value)}</strong><span>{escape(label)}</span></div>'
 
 
-def bar_row(label, value, max_value, suffix=""):
+def gain_row(label, value, max_value):
     width = max(0.0, min(100.0, (value / max_value) * 100.0)) if max_value else 0.0
     return (
-        '<div class="bar-row">'
-        f'<span class="bar-label">{escape(label)}</span>'
-        '<div class="bar-track">'
-        f'<span class="bar-fill" style="width:{width:.1f}%"></span>'
+        '<div class="gain-row">'
+        f'<div class="gain-head"><span>{escape(label)}</span><strong>+{value:.2f}</strong></div>'
+        '<div class="gain-track">'
+        f'<span class="gain-fill" style="width:{width:.1f}%"></span>'
         "</div>"
-        f'<span class="bar-value">{value:.2f}{escape(suffix)}</span>'
         "</div>"
     )
 
@@ -62,7 +65,7 @@ def slide(kicker, title, body, level=2, title_class=""):
 def metric_table(ft, zs, fs, rows):
     header = (
         "<tr>"
-        '<th>Metric</th>'
+        "<th>Metric</th>"
         '<th class="num">Fine-tuned</th>'
         '<th class="num">Zero-shot</th>'
         '<th class="num">3-shot</th>'
@@ -81,6 +84,32 @@ def metric_table(ft, zs, fs, rows):
     return f'<table class="metric-table">{header}{"".join(body)}</table>'
 
 
+def sentence_block(label, arabic, words):
+    cells = []
+    for word in words:
+        text = (word.get("ar") or "").strip()
+        gloss = (word.get("gloss") or "").strip()
+        if not text or not gloss or gloss == "PUNC":
+            continue
+        root = (word.get("root") or "").strip()
+        root_text = f"root {root}" if root else "function word"
+        cells.append(
+            '<div class="gloss-word">'
+            f'<div class="gloss-ar" dir="rtl" lang="ar">{escape(text)}</div>'
+            f'<div class="gloss-en">{escape(gloss)}</div>'
+            f'<div class="gloss-root">{escape(root_text)}</div>'
+            "</div>"
+        )
+    return (
+        '<div class="sentence">'
+        f'<p class="sentence-label">{escape(label)}</p>'
+        f'<p class="sentence-ar" dir="rtl" lang="ar">{escape(arabic)}</p>'
+        '<div class="word-grid">'
+        + "".join(cells)
+        + "</div></div>"
+    )
+
+
 def build_slides(metrics):
     ft = metrics["fast"]["all"]
     zs = metrics["zeroshot"]["all"]
@@ -88,17 +117,30 @@ def build_slides(metrics):
     ft_u = metrics["fast"]["uthmani"]
     ft_b = metrics["fast"]["bare"]
 
+    quran_rows = load_jsonl(ROOT / "outputs" / "translations_model_gloss_partial.jsonl")
+    quran_6842 = next(row for row in quran_rows if row.get("sura") == 68 and row.get("aya") == 42)
+    bukhari_rows = load_jsonl(ROOT / "outputs" / "ood_bukhari_test.jsonl")
+    bukhari_1 = next(row for row in bukhari_rows if row.get("id") == "bukhari-1")
+
     slides = []
 
     slides.append(
         slide(
             "Project 23K0703 and 23K0691",
             "Fine-Grained Arabic Glossing with QLoRA",
+            '<div class="title-grid">'
+            "<div>"
             '<p class="lede">A word-level glosser for Quranic Arabic, built on Qwen3.5-9B.</p>'
-            '<div class="rule"></div>'
-            '<p class="small">Focus: roots, lemmas, part of speech, and glosses. '
-            "Translation is a downstream check, not the core model.</p>"
-            '<p class="small">2 December 2026</p>',
+            "<p>Roots, lemmas, part of speech, and glosses. Translation is a downstream check, "
+            "not the core model.</p>"
+            '<p class="small">2 December 2026</p>'
+            "</div>"
+            '<div class="title-word">'
+            '<p class="arabic" dir="rtl" lang="ar">خَلِيفَةً</p>'
+            '<p class="gloss">successor.F.INDF.ACC</p>'
+            '<p class="meta">root خلف &nbsp;|&nbsp; lemma خليفة</p>'
+            "</div>"
+            "</div>",
             level=1,
             title_class="title",
         )
@@ -112,15 +154,17 @@ def build_slides(metrics):
             "<div>"
             '<p class="lede">A reader sees one English sentence, but not the root, the lemma, '
             "the part of speech, or the sense chosen in context.</p>"
-            '<p>The project makes every word inspectable. The fine-tuned adapter supplies the '
-            "interlinear layer; the interface lets a reader check it.</p>"
+            "<p>The fine-tuned adapter supplies the interlinear layer. The interface lets a "
+            "reader check it word by word.</p>"
+            "<p>The base translator stays fixed. The adapter is the part that is trained, "
+            "so it is a glosser, not a separately trained translator.</p>"
             "</div>"
             '<div class="word">'
-            '<p class="arabic" dir="rtl" lang="ar">خَلِيفَةً</p>'
-            '<p class="gloss">successor.F.INDF.ACC</p>'
-            '<p class="meta">root خلف &nbsp;|&nbsp; lemma خليفة</p>'
-            '<p>Core reading: successor. Non-core: vicegerent.</p>'
-            '<p class="clean">The fine-tuned gloss keeps the core reading.</p>'
+            '<p class="arabic" dir="rtl" lang="ar">سَاقٍ</p>'
+            '<p class="gloss">legs.M.INDF.GEN</p>'
+            '<p class="meta">68:42 &nbsp;|&nbsp; root سوق &nbsp;|&nbsp; lemma ساق</p>'
+            "<p>Core reading: shin or leg. Non-core: lower leg.</p>"
+            '<p class="clean">The adapter keeps a core body-part reading, though the number is plural.</p>'
             "</div>"
             "</div>",
         )
@@ -128,25 +172,13 @@ def build_slides(metrics):
 
     slides.append(
         slide(
-            "System",
+            "System and data",
             "Arabic in, inspectable words out.",
             '<div class="flow">'
             '<div class="flow-step"><strong>1. Input</strong>Arabic passage, Uthmani or bare.</div>'
             '<div class="flow-step"><strong>2. Gloss</strong>The adapter returns a structured word analysis.</div>'
             '<div class="flow-step"><strong>3. Inspect</strong>Select a word to see root, lemma, POS, gloss, and senses.</div>'
             "</div>"
-            '<div class="rule"></div>'
-            '<p>The base translator is fixed. The adapter is the part that is trained. '
-            "That separation lets us test the gloss layer without retraining a translator.</p>"
-            '<p class="small">Local stack: Flask API, React and Tailwind interface, Qwen3.5-9B with '
-            "<strong>adapter_fast</strong>.</p>",
-        )
-    )
-
-    slides.append(
-        slide(
-            "Data",
-            "A word-aligned Quranic corpus.",
             '<div class="stats">'
             + stat("6,236", "aligned verses")
             + stat("77,429", "words")
@@ -155,72 +187,14 @@ def build_slides(metrics):
             + "</div>"
             '<div class="grid-2">'
             "<div>"
-            "<h3>Split</h3>"
-            '<p>9,131 train examples, 505 dev, 2,118 test.</p>'
-            "<h3>Evaluation subset</h3>"
-            '<p>300 examples and 2,001 words: 1,063 Uthmani, 938 bare.</p>'
+            "<h3>Data</h3>"
+            "<p>9,131 train, 505 dev, 2,118 test. 2,000 examples were used for training. "
+            "Evaluation subset: 300 examples, 2,001 words, 1,063 Uthmani and 938 bare.</p>"
             "</div>"
-            "<div>"
-            "<h3>Why two input variants</h3>"
-            '<p>Uthmani input includes the full orthography. Bare input removes the vowels. '
-            "The comparison shows how much the model relies on vocalisation.</p>"
-            "</div>"
-            "</div>",
-        )
-    )
-
-    slides.append(
-        slide(
-            "Model",
-            "QLoRA on Qwen3.5-9B.",
-            '<div class="grid-2">'
             "<div>"
             "<h3>Adapter</h3>"
-            '<ul class="list">'
-            "<li>4-bit QLoRA, rank 16, alpha 32</li>"
-            "<li>2,000 examples, one epoch</li>"
-            "<li>Batch 1, gradient accumulation 8</li>"
-            "<li>Learning rate 2e-4, max length 2,560</li>"
-            "</ul>"
-            "</div>"
-            "<div>"
-            "<h3>Run</h3>"
-            '<ul class="list">'
-            "<li>Train loss 0.1184</li>"
-            "<li>Evaluation loss 0.0744</li>"
-            "<li>Runtime 79.7 minutes</li>"
-            "<li>NVIDIA RTX 4000 Ada, 20 GB</li>"
-            "</ul>"
-            "</div>"
-            "</div>"
-            '<div class="rule"></div>'
-            '<p class="lede">The adapter learns the gloss task, not a new translator.</p>',
-        )
-    )
-
-    slides.append(
-        slide(
-            "Evaluation",
-            "Thirteen metrics, one held-out set.",
-            '<p>The evaluation checks exact segmentation, root, lemma, part of speech, gloss, '
-            "morpheme gloss, stem gloss, literal meaning, context, and context chrF.</p>"
-            '<div class="grid-2">'
-            "<div>"
-            "<h3>What the main metrics mean</h3>"
-            '<ul class="list">'
-            "<li><strong>Root:</strong> the consonants shared by the word family.</li>"
-            "<li><strong>Lemma:</strong> the dictionary form.</li>"
-            "<li><strong>Morpheme gloss:</strong> the segmented gloss with clitics and inflection.</li>"
-            "<li><strong>Exact segmentation:</strong> the full vocalised segmentation.</li>"
-            "</ul>"
-            "</div>"
-            "<div>"
-            "<h3>What to watch</h3>"
-            '<ul class="list">'
-            "<li>Exact vocalisation is harder than bare segmentation.</li>"
-            "<li>Context chrF is the loosest check.</li>"
-            "<li>Parsed is a format check, not a quality score.</li>"
-            "</ul>"
+            "<p>Qwen3.5-9B, 4-bit QLoRA, rank 16, alpha 32, one epoch, 79.7 minutes on an "
+            "RTX 4000 Ada.</p>"
             "</div>"
             "</div>",
         )
@@ -238,17 +212,19 @@ def build_slides(metrics):
     ]
     slides.append(
         slide(
-            "Overall results",
+            "Evaluation and results",
             "The fine-tuned model wins on every metric.",
+            '<p class="lede">300 examples, 2,001 words, 13 metrics. The fine-tuned adapter beats '
+            "zero-shot and 3-shot on every one.</p>"
             '<div class="stats">'
             + stat(fmt(ft["root"]) + "%", "root")
             + stat(fmt(ft["gloss_morpheme"]) + "%", "morpheme gloss")
             + stat(fmt(ft["ctx_chrf"]), "context chrF")
-            + stat(fmt(ft["seg"]) + "%", "exact segmentation")
+            + stat("+" + fmt(ft["root"] - fs["root"]), "root gain over 3-shot")
             + "</div>"
             + metric_table(ft, zs, fs, key_rows)
-            + '<p class="small">All values are percentages. The same 300-example, 2,001-word '
-            "subset is used for all three models.</p>",
+            + '<p class="small">Gain over 3-shot: root +37.78, morpheme gloss +46.75. '
+            "All values are percentages except chrF.</p>",
         )
     )
 
@@ -271,18 +247,16 @@ def build_slides(metrics):
         ]
     ]
     gains.sort(key=lambda item: item[1], reverse=True)
-    top_gains = gains[:7]
-    max_gain = top_gains[0][1] if top_gains else 1.0
+    max_gain = gains[0][1] if gains else 1.0
     slides.append(
         slide(
             "Gain over 3-shot",
             "The gloss layer changes the most.",
-            '<p class="lede">Every metric improves. These are the largest gaps over the 3-shot baseline.</p>'
-            '<div class="bars">'
-            + "".join(bar_row(label, value, max_gain, " pts") for label, value in top_gains)
+            '<p class="lede">All 13 metrics improve. The largest gaps are in the gloss layer.</p>'
+            '<div class="gain-grid">'
+            + "".join(gain_row(label, value, max_gain) for label, value in gains)
             + "</div>"
-            '<p class="small">Gloss improves by 52.72 points, morpheme gloss by 46.75, '
-            "lemma by 39.93, and root by 37.78.</p>",
+            '<p class="small">Fine-tuned minus 3-shot, in percentage points. The bars use one shared scale.</p>',
         )
     )
 
@@ -307,72 +281,41 @@ def build_slides(metrics):
         slide(
             "Input variants",
             "Uthmani helps, but bare input holds up.",
-            '<div class="grid-2">'
-            "<div>"
-            "<h3>Fine-tuned, Uthmani</h3>"
-            '<div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr));">'
-            + stat(fmt(ft_u["root"]) + "%", "root")
-            + stat(fmt(ft_u["gloss_morpheme"]) + "%", "morpheme gloss")
-            + "</div>"
-            "</div>"
-            "<div>"
-            "<h3>Fine-tuned, bare</h3>"
-            '<div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr));">'
-            + stat(fmt(ft_b["root"]) + "%", "root")
-            + stat(fmt(ft_b["gloss_morpheme"]) + "%", "morpheme gloss")
-            + "</div>"
-            "</div>"
-            "</div>"
+            '<p class="lede">The biggest drop is exact vocalisation. Root and lemma stay close.</p>'
             '<table class="metric-table">'
-            "<tr><th>Metric</th><th class=\"num\">Uthmani</th><th class=\"num\">Bare</th></tr>"
+            '<tr><th>Metric</th><th class="num">Uthmani</th><th class="num">Bare</th></tr>'
             + "".join(variant_body)
             + "</table>"
-            '<p class="small">The biggest drop is exact vocalisation. Root and lemma stay close, '
-            "which is why the glosser remains usable on undiacritised input.</p>",
+            '<p class="small">Exact segmentation falls from 65.48 to 51.60. Root only falls from '
+            "97.27 to 95.52, so the glosser remains usable on undiacritised input.</p>",
         )
     )
 
     slides.append(
         slide(
-            "Glossing examples",
+            "Word-level examples",
             "Three words, three readings.",
-            '<div class="word">'
-            '<div class="grid-2">'
-            "<div>"
+            '<div class="word-grid-3">'
+            '<div class="word-card">'
             '<p class="arabic" dir="rtl" lang="ar">خَلِيفَةً</p>'
             '<p class="gloss">successor.F.INDF.ACC</p>'
             '<p class="meta">2:30 &nbsp;|&nbsp; root خلف &nbsp;|&nbsp; lemma خليفة</p>'
+            "<p><strong>Core:</strong> successor. <strong>Non-core:</strong> vicegerent.</p>"
+            '<p class="clean">Keeps the core reading.</p>'
             "</div>"
-            "<div>"
-            "<p><strong>Core reading:</strong> successor. <strong>Non-core:</strong> vicegerent.</p>"
-            '<p class="clean">The adapter keeps the core reading.</p>'
-            "</div>"
-            "</div>"
-            "</div>"
-            '<div class="word">'
-            '<div class="grid-2">'
-            "<div>"
+            '<div class="word-card">'
             '<p class="arabic" dir="rtl" lang="ar">سَاقٍ</p>'
             '<p class="gloss">legs.M.INDF.GEN</p>'
             '<p class="meta">68:42 &nbsp;|&nbsp; root سوق &nbsp;|&nbsp; lemma ساق</p>'
+            "<p><strong>Core:</strong> shin or leg.</p>"
+            '<p class="clean">Keeps a core body-part reading, though the number is plural.</p>'
             "</div>"
-            "<div>"
-            "<p><strong>Core reading:</strong> shin or leg.</p>"
-            '<p class="clean">The adapter keeps a core body-part reading, though the number is plural.</p>'
-            "</div>"
-            "</div>"
-            "</div>"
-            '<div class="word">'
-            '<div class="grid-2">'
-            "<div>"
+            '<div class="word-card">'
             '<p class="arabic" dir="rtl" lang="ar">كُرْسِيُّهُ</p>'
             '<p class="gloss">throne.M.NOM-3SG.M</p>'
             '<p class="meta">2:255 &nbsp;|&nbsp; root كرس &nbsp;|&nbsp; lemma كرسي</p>'
-            "</div>"
-            "<div>"
-            "<p><strong>Core reading:</strong> seat, chair, footstool. <strong>Non-core:</strong> throne.</p>"
-            '<p class="error">The adapter chooses the familiar non-core reading. Mixed result.</p>'
-            "</div>"
+            "<p><strong>Core:</strong> seat, chair, footstool. <strong>Non-core:</strong> throne.</p>"
+            '<p class="error">Chooses the familiar non-core reading. Mixed result.</p>'
             "</div>"
             "</div>",
         )
@@ -380,107 +323,93 @@ def build_slides(metrics):
 
     slides.append(
         slide(
-            "Out-of-domain glossing",
-            "Roots generalise; idioms do not.",
-            '<div class="grid-2">'
-            "<div>"
-            '<h3 class="clean">Holds</h3>'
-            '<ul class="list">'
-            "<li><strong>Bukhari 1:</strong> deeds.M.PL and intention.F.PL.</li>"
-            "<li><strong>Sahih Muslim:</strong> religion.M and advice.M.</li>"
-            "<li><strong>Legal maxim:</strong> certainty.M, la is not, vanish.IPFV, doubt.M.</li>"
-            "<li><strong>Musnad Ahmad 8316:</strong> roots for path, seek, easy, and Paradise are correct.</li>"
-            "</ul>"
-            "</div>"
-            "<div>"
-            '<h3 class="error">Breaks</h3>'
-            '<ul class="list">'
-            "<li><strong>Bukhari 6114:</strong> la is tagged PRO and glossed and_not.</li>"
-            "<li><strong>Musnad Ahmad 21403:</strong> khaliq is a noun, not the imperative treat; "
-            "bikhuluq is creation, not character; kana is used.</li>"
-            "<li><strong>Musnad Ahmad 8316:</strong> salaka is placed, not traveled.</li>"
-            "<li><strong>Poetry:</strong> qafa is followed, not the dual imperative stop; place names "
-            "are treated as common nouns.</li>"
-            "</ul>"
-            "</div>"
-            "</div>"
-            '<div class="rule"></div>'
-            '<p class="lede">Simple morphology transfers. Idioms, verb forms, and proper names need '
-            "more work.</p>",
+            "Sentence-level glossing",
+            "The same analysis runs across a whole sentence.",
+            '<p class="lede">Every word gets a gloss and a root, not just the sentence.</p>'
+            + sentence_block("Quran 68:42, nine words", quran_6842["arabic"], quran_6842["words"])
+            + sentence_block("Sahih al-Bukhari 1, eight words", bukhari_1["text"], bukhari_1["words"]),
         )
     )
 
+    ood_rows = [
+        (
+            "Musnad Ahmad 21403",
+            "khaliq -> creator.ACT.PTCP.M.GEN; bikhuluq -> creation; kana -> used",
+            "partial: idiom and verb-form errors",
+            "error",
+        ),
+        (
+            "Musnad Ahmad 8316",
+            "salaka -> placed; yaltamis -> seek.VIII; sahhala -> made_easy.II",
+            "partial: literal wording, roots correct",
+            "error",
+        ),
+        (
+            "Sahih Muslim",
+            "al-din -> religion.M; al-nush -> advice.M",
+            "clean",
+            "clean",
+        ),
+        (
+            "Legal maxim",
+            "al-yaqin -> certainty.M; la -> not; yazul -> vanish.IPFV; al-shakk -> doubt.M",
+            "clean",
+            "clean",
+        ),
+        (
+            "Imru al-Qays, Muallaqa",
+            "qafa -> followed; al-Liwa, al-Dukhul, Hawmal treated as common nouns",
+            "failure: poetry and place names",
+            "error",
+        ),
+    ]
+    ood_body = []
+    for source, gloss, verdict, verdict_class in ood_rows:
+        ood_body.append(
+            "<tr>"
+            f"<td>{escape(source)}</td>"
+            f"<td>{escape(gloss)}</td>"
+            f'<td class="{verdict_class}">{escape(verdict)}</td>'
+            "</tr>"
+        )
     slides.append(
         slide(
-            "Limitations",
-            "What this evaluation does not prove.",
-            '<ul class="list">'
-            "<li>The evaluation subset is 300 examples, not the full 2,118-example test set.</li>"
-            "<li>Training used 2,000 of 9,131 examples.</li>"
-            "<li>Memorisation is possible because the base model has seen the Quran and published translations.</li>"
-            "<li>The out-of-domain checks are qualitative: twelve passages, no gold glosses, no score.</li>"
-            "<li>The bias audit is incomplete. Nineteen contested terms are a demonstration, not a statistical result.</li>"
-            "<li>Exact vocalisation is the main error source, especially on bare input.</li>"
-            "<li>The model is a glosser, not a full morphological parser or a religious authority.</li>"
-            "</ul>",
+            "Out-of-domain glossing",
+            "Roots generalise; idioms do not.",
+            '<p class="lede">The same pattern holds across hadith, legal prose, and poetry.</p>'
+            '<table class="metric-table">'
+            "<tr><th>Source</th><th>Key gloss</th><th>Verdict</th></tr>"
+            + "".join(ood_body)
+            + "</table>"
+            '<p class="small">Bukhari: simple nominal sentences hold, but particles and '
+            "auxiliaries still fail. The poetry line fails on the imperative qafa and the place names.</p>",
         )
     )
 
     slides.append(
         slide(
             "Conclusion",
-            "A strong glosser, with visible limits.",
+            "A strong glosser for word-level analysis.",
             '<div class="stats">'
             + stat(fmt(ft["root"]) + "%", "root")
             + stat(fmt(ft["gloss_morpheme"]) + "%", "morpheme gloss")
             + stat(fmt(ft["ctx_chrf"]), "context chrF")
             + stat("13 / 13", "metrics improved")
             + "</div>"
-            '<p class="lede">The fine-tuned adapter is a clear improvement over zero-shot and 3-shot '
-            "prompting. It is strongest on roots, POS, lemma analysis, and morpheme-level glossing.</p>"
-            '<p>Use it as a transparent reading aid, not an authority. The interface shows the evidence '
-            "and the errors together.</p>"
-            '<p class="small">Next: full test set, more morphological data, better idiom coverage, and '
-            "proper noun handling.</p>",
-        )
-    )
-
-    slides.append(
-        slide(
-            "Demo",
-            "Try the glosser.",
-            '<div class="grid-2">'
-            "<div>"
-            "<h3>Open</h3>"
-            '<p class="lede">http://127.0.0.1:5000</p>'
-            "<h3>How to use</h3>"
-            '<ol class="list">'
-            "<li>Choose a sample or paste Arabic.</li>"
-            "<li>Click Translate.</li>"
-            "<li>Select a word to inspect its root, lemma, and senses.</li>"
-            "</ol>"
-            "</div>"
-            "<div>"
-            "<h3>Samples</h3>"
-            '<ul class="list">'
-            "<li>2:30 successor</li>"
-            "<li>68:42 leg</li>"
-            "<li>55:1-2 Quran</li>"
-            "<li>94:6 ease</li>"
-            "<li>Hadith purity</li>"
-            "</ul>"
-            "</div>"
-            "</div>"
-            '<div class="rule"></div>'
-            '<p class="small">The adapter is local. The first request may take a few seconds while '
-            "the model warms up.</p>",
+            '<p class="lede">The fine-tuned adapter is a clear improvement over zero-shot and '
+            "3-shot prompting. It is strongest on roots, POS, lemma analysis, and morpheme-level "
+            "glossing.</p>"
+            "<p>Use it as a transparent reading aid, not an authority. The interface shows the "
+            "evidence and the errors together.</p>"
+            '<p class="small">Next: full test set, more morphological data, better idiom coverage, '
+            "and proper noun handling.</p>",
         )
     )
 
     return slides
 
 
-HTML_TEMPLATE = """<!doctype html>
+HTML_TEMPLATE = r"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -494,10 +423,7 @@ HTML_TEMPLATE = """<!doctype html>
       --muted: #6b6b6b;
       --rule: #d8d0c0;
       --accent: #2f5d50;
-      --accent-soft: #e4ece7;
       --warm: #8a3f2f;
-      --warm-soft: #f2e4df;
-      --field: #fbf8f1;
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; min-height: 100%; }
@@ -505,120 +431,175 @@ HTML_TEMPLATE = """<!doctype html>
       background: var(--paper);
       color: var(--ink);
       font-family: Arial, Helvetica, sans-serif;
-      font-size: 16px;
-      line-height: 1.5;
+      font-size: 15px;
+      line-height: 1.45;
     }
     .deck { min-height: 100vh; }
     .slide {
       display: none;
       min-height: 100vh;
-      padding: 52px clamp(24px, 6vw, 96px) 92px;
+      padding: 40px clamp(20px, 5vw, 72px) 76px;
     }
     .slide.active { display: block; }
-    .slide-inner { max-width: 1120px; margin: 0 auto; }
-    .kicker {
-      margin: 0 0 12px;
-      color: var(--muted);
-      font-size: 13px;
-    }
+    .slide-inner { max-width: 1040px; margin: 0 auto; }
+    .kicker { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
     h1, h2, h3 { color: var(--ink); }
     h1 {
       margin: 0;
-      font-size: clamp(40px, 7vw, 72px);
-      line-height: 1.03;
+      font-size: clamp(36px, 6vw, 60px);
+      line-height: 1.02;
       letter-spacing: -0.035em;
+      text-wrap: balance;
     }
-    h1.title { max-width: 12ch; }
+    h1.title { max-width: 14ch; }
     h2 {
-      margin: 0 0 18px;
-      font-size: clamp(30px, 4.4vw, 50px);
+      margin: 0 0 14px;
+      font-size: clamp(26px, 3.8vw, 42px);
       line-height: 1.06;
       letter-spacing: -0.025em;
-      max-width: 18ch;
+      max-width: 22ch;
+      text-wrap: balance;
     }
-    h3 { margin: 0 0 8px; font-size: 18px; line-height: 1.25; }
-    p { margin: 0 0 14px; max-width: 72ch; }
+    h3 { margin: 0 0 6px; font-size: 16px; line-height: 1.25; }
+    p { margin: 0 0 10px; max-width: 72ch; }
     .lede {
-      font-size: clamp(18px, 2.2vw, 25px);
-      line-height: 1.4;
+      font-size: clamp(16px, 1.9vw, 22px);
+      line-height: 1.35;
       color: var(--muted);
       max-width: 62ch;
     }
-    .small { color: var(--muted); font-size: 13px; }
-    .rule { height: 1px; background: var(--rule); margin: 24px 0; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px; }
+    .small { color: var(--muted); font-size: 12px; }
+    .rule { height: 1px; background: var(--rule); margin: 18px 0; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
     .stats {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 20px;
-      margin: 28px 0;
+      gap: 16px;
+      margin: 20px 0;
     }
-    .stat { border-top: 1px solid var(--rule); padding-top: 10px; }
+    .stat { border-top: 1px solid var(--rule); padding-top: 8px; }
     .stat strong {
       display: block;
-      font-size: clamp(27px, 3.4vw, 43px);
+      font-size: clamp(24px, 3vw, 36px);
       line-height: 1;
       letter-spacing: -0.025em;
       font-variant-numeric: tabular-nums;
     }
-    .stat span { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+    .stat span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
     .metric-table {
       width: 100%;
       border-collapse: collapse;
-      margin-top: 12px;
-      font-size: 14px;
+      margin-top: 10px;
+      font-size: 13px;
     }
     .metric-table th {
       text-align: left;
       font-weight: 700;
-      padding: 8px 6px;
+      padding: 6px 5px;
       border-bottom: 1px solid var(--ink);
     }
-    .metric-table td { padding: 8px 6px; border-bottom: 1px solid var(--rule); }
+    .metric-table td { padding: 6px 5px; border-bottom: 1px solid var(--rule); }
     .metric-table .num { text-align: right; font-variant-numeric: tabular-nums; }
     .metric-table .ft { color: var(--accent); font-weight: 700; }
-    .bars { display: grid; gap: 10px; margin-top: 18px; }
-    .bar-row {
+    .gain-grid {
       display: grid;
-      grid-template-columns: 170px minmax(0, 1fr) 78px;
-      align-items: center;
-      gap: 12px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 28px;
+      margin-top: 16px;
     }
-    .bar-label { font-size: 14px; }
-    .bar-track { height: 12px; background: #e4ddcf; }
-    .bar-fill { display: block; height: 100%; background: var(--accent); }
-    .bar-value {
-      text-align: right;
-      font-size: 14px;
-      font-variant-numeric: tabular-nums;
+    .gain-row { display: grid; gap: 4px; }
+    .gain-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
     }
-    .word { border-top: 1px solid var(--rule); padding-top: 14px; margin-top: 18px; }
-    .word .arabic {
-      margin: 0 0 4px;
+    .gain-head strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+    .gain-track { height: 10px; background: #e4ddcf; }
+    .gain-fill { display: block; height: 100%; background: var(--accent); }
+    .word-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+      margin-top: 18px;
+    }
+    .word-card { border-top: 1px solid var(--rule); padding-top: 10px; }
+    .word-card .arabic {
+      margin: 0 0 2px;
       font-family: "Traditional Arabic", "Arabic Typesetting", Arial, sans-serif;
-      font-size: 38px;
+      font-size: 34px;
       line-height: 1.15;
       direction: rtl;
     }
-    .word .gloss { margin: 0 0 4px; font-size: 19px; font-weight: 700; }
-    .word .meta { margin: 0; color: var(--muted); font-size: 13px; }
+    .word-card .gloss { margin: 0 0 2px; font-size: 16px; font-weight: 700; }
+    .word-card .meta { margin: 0 0 8px; color: var(--muted); font-size: 11px; }
+    .word-card p { margin-bottom: 6px; font-size: 13px; }
+    .word { border-top: 1px solid var(--rule); padding-top: 12px; margin-top: 14px; }
+    .word .arabic {
+      margin: 0 0 2px;
+      font-family: "Traditional Arabic", "Arabic Typesetting", Arial, sans-serif;
+      font-size: 34px;
+      line-height: 1.15;
+      direction: rtl;
+    }
+    .word .gloss { margin: 0 0 2px; font-size: 17px; font-weight: 700; }
+    .word .meta { margin: 0; color: var(--muted); font-size: 12px; }
     .clean { color: var(--accent); }
     .error { color: var(--warm); }
     .list { margin: 0; padding-left: 18px; }
-    .list li { margin: 0 0 8px; }
-    .flow { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 24px; }
+    .list li { margin: 0 0 6px; }
+    .flow { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 16px; }
     .flow-step {
       border-top: 1px solid var(--rule);
-      padding-top: 12px;
-      min-width: 170px;
+      padding-top: 8px;
+      min-width: 160px;
       flex: 1;
     }
     .flow-step strong {
       display: block;
-      font-size: 13px;
+      font-size: 12px;
       color: var(--muted);
-      margin-bottom: 4px;
+      margin-bottom: 2px;
     }
+    .sentence { border-top: 1px solid var(--rule); padding-top: 8px; margin-top: 12px; }
+    .sentence-label { margin: 0 0 2px; font-size: 11px; color: var(--muted); }
+    .sentence-ar {
+      margin: 0 0 6px;
+      font-family: "Traditional Arabic", "Arabic Typesetting", Arial, sans-serif;
+      font-size: 21px;
+      line-height: 1.45;
+      text-align: right;
+    }
+    .word-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px 14px;
+    }
+    .gloss-word { border-top: 1px solid var(--rule); padding-top: 4px; min-width: 0; }
+    .gloss-ar {
+      font-family: "Traditional Arabic", "Arabic Typesetting", Arial, sans-serif;
+      font-size: 18px;
+      line-height: 1.2;
+      text-align: right;
+    }
+    .gloss-en { font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
+    .gloss-root { font-size: 10px; color: var(--muted); }
+    .title-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 40px;
+      align-items: end;
+      margin-top: 22px;
+    }
+    .title-word { border-top: 1px solid var(--rule); padding-top: 10px; text-align: right; }
+    .title-word .arabic {
+      margin: 0 0 2px;
+      font-family: "Traditional Arabic", "Arabic Typesetting", Arial, sans-serif;
+      font-size: clamp(44px, 6vw, 68px);
+      line-height: 1.1;
+    }
+    .title-word .gloss { margin: 0 0 2px; font-size: 17px; font-weight: 700; }
+    .title-word .meta { margin: 0; color: var(--muted); font-size: 11px; }
     .footer {
       position: fixed;
       left: 0;
@@ -626,12 +607,12 @@ HTML_TEMPLATE = """<!doctype html>
       bottom: 0;
       background: rgba(244, 239, 228, 0.96);
       border-top: 1px solid var(--rule);
-      padding: 10px clamp(24px, 6vw, 96px);
+      padding: 8px clamp(20px, 5vw, 72px);
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 16px;
-      font-size: 12px;
+      font-size: 11px;
       color: var(--muted);
     }
     .footer .nav { display: flex; gap: 14px; }
@@ -656,16 +637,44 @@ HTML_TEMPLATE = """<!doctype html>
       z-index: 2;
     }
     @media (max-width: 850px) {
-      .grid-2, .stats { grid-template-columns: 1fr; }
-      .bar-row { grid-template-columns: 120px minmax(0, 1fr) 70px; }
-      .slide { padding-top: 34px; }
+      .grid-2, .stats, .word-grid-3, .title-grid { grid-template-columns: 1fr; }
+      .word-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .slide { padding-top: 28px; }
+    }
+    @media (max-width: 600px) {
+      .gain-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-height: 760px) {
+      .slide { padding-top: 22px; padding-bottom: 58px; }
+      .kicker { margin-bottom: 4px; font-size: 11px; }
+      h1 { font-size: clamp(32px, 4.6vw, 52px); }
+      h2 { font-size: clamp(22px, 2.9vw, 34px); margin-bottom: 8px; }
+      .lede { font-size: 15px; line-height: 1.3; margin-bottom: 8px; }
+      p { margin-bottom: 7px; }
+      .stats { margin: 12px 0; gap: 12px; }
+      .stat strong { font-size: clamp(21px, 2.4vw, 30px); }
+      .metric-table { font-size: 11.5px; margin-top: 6px; }
+      .metric-table th, .metric-table td { padding: 4px 4px; }
+      .gain-grid { gap: 7px 22px; margin-top: 8px; }
+      .gain-head { font-size: 10.5px; }
+      .gain-track { height: 8px; }
+      .word-grid-3 { gap: 18px; margin-top: 10px; }
+      .word-card .arabic { font-size: 28px; }
+      .word-card p { font-size: 12px; }
+      .sentence { margin-top: 8px; padding-top: 6px; }
+      .sentence-ar { font-size: 18px; margin-bottom: 4px; }
+      .gloss-ar { font-size: 15px; }
+      .gloss-en { font-size: 10px; }
+      .gloss-root { font-size: 9px; }
+      .title-word .arabic { font-size: 44px; }
+      .footer { padding-top: 5px; padding-bottom: 5px; }
     }
     @media print {
       .footer, .progress { display: none; }
       .slide {
         display: block;
         min-height: 100vh;
-        padding: 32px 40px;
+        padding: 28px 36px;
         page-break-after: always;
       }
     }
@@ -726,7 +735,7 @@ HTML_TEMPLATE = """<!doctype html>
         }
       });
 
-      const match = window.location.hash.match(/slide-(\\d+)/);
+      const match = window.location.hash.match(/slide-(\d+)/);
       show(match ? Number(match[1]) - 1 : 0);
     })();
   </script>
