@@ -1,6 +1,31 @@
 import { useRef, useState } from "react";
 
-const SAMPLE = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
+const SAMPLES = [
+  {
+    label: "Basmala",
+    text: "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ",
+  },
+  {
+    label: "2:30 successor",
+    text: "إِنِّي جَاعِلٌ فِي الْأَرْضِ خَلِيفَةً",
+  },
+  {
+    label: "68:42 leg",
+    text: "يَوْمَ يُكْشَفُ عَن سَاقٍ",
+  },
+  {
+    label: "55:1-2 Quran",
+    text: "الرَّحْمَٰنُ عَلَّمَ الْقُرْآنَ",
+  },
+  {
+    label: "94:6 ease",
+    text: "إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+  },
+  {
+    label: "Hadith purity",
+    text: "الطُّهُورُ شَطْرُ الْإِيمَانِ",
+  },
+];
 
 function Spinner() {
   return (
@@ -136,6 +161,14 @@ export default function App() {
     textareaRef.current?.focus();
   }
 
+  function loadSample(sample) {
+    setText(sample.text);
+    setResult(null);
+    setSelected(null);
+    setError("");
+    textareaRef.current?.focus();
+  }
+
   function handleKeyDown(event) {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
@@ -207,14 +240,6 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={() => setText(SAMPLE)}
-                className="text-sm text-muted underline decoration-rule underline-offset-4 transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              >
-                Use sample
-              </button>
-
-              <button
-                type="button"
                 onClick={clearAll}
                 className="text-sm text-muted underline decoration-rule underline-offset-4 transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
@@ -230,6 +255,22 @@ export default function App() {
           <p id="passage-note" className="mt-3 text-xs leading-5 text-muted">
             The model loads once at startup. Longer passages take longer.
           </p>
+
+          <div className="mt-4 border-t border-rule pt-3">
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+              <span className="text-xs font-medium text-muted">Samples</span>
+              {SAMPLES.map((sample) => (
+                <button
+                  key={sample.label}
+                  type="button"
+                  onClick={() => loadSample(sample)}
+                  className="text-sm text-muted underline decoration-rule underline-offset-4 transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  {sample.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
 
         {error && (
