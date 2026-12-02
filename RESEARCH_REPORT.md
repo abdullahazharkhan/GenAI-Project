@@ -321,13 +321,27 @@ The model handles the main religious vocabulary correctly: `الله`, `الإس
 
 This check does not change the quantitative results. It shows that the adapter is not limited to Quranic strings, but it also shows why a full out-of-domain benchmark is still needed before making general claims.
 
+### 8.6 Additional non-Quranic check: Musnad Ahmad, Sahih Muslim, a legal maxim, and poetry
+
+Five more passages were tested after the Bukhari run: two Musnad Ahmad hadiths, one Sahih Muslim hadith, a legal maxim, and the opening line of Imru al-Qays. The inputs are in `data/ood/musnad_ahmad_samples.tsv`; the full output is in `outputs/ood_musnad_test.jsonl`. The table keeps the focus on the gloss layer. Arabic source text is omitted here because inline Arabic in the Markdown tables is not reliable in every viewer.
+
+| Source | Key gloss | Verdict |
+|---|---|---|
+| Musnad Ahmad 21403 | `khaliq` -> `creator.ACT.PTCP.M.GEN`; `bikhuluq` -> `creation`; `kana` -> `used` | partial: idiom and verb-form errors |
+| Musnad Ahmad 8316 | `salaka` -> `placed`; `yaltamis` -> `seek.VIII`; `sahhala` -> `made_easy.II` | partial: literal wording, roots correct |
+| Sahih Muslim | `al-din` -> `religion.M`; `al-nush` -> `advice.M` | clean |
+| Legal maxim | `al-yaqin` -> `certainty.M`; `la` -> `not`; `yazul` -> `vanish.IPFV`; `al-shakk` -> `doubt.M` | clean |
+| Imru al-Qays, Muallaqa | `qafa` -> `followed`; `al-Liwa`, `al-Dukhul`, and `Hawmal` treated as common nouns | failure: poetry and place names |
+
+The gloss layer generalises best on simple nominal sentences and familiar religious vocabulary. It is weaker on idioms, auxiliary verbs, verb forms, and proper names. The poetry line fails on both the imperative `qafa` and the place names. This is the same pattern as the Bukhari check: the root lexicon transfers, but the finer analysis does not always follow.
+
 ## 9. Limitations
 
 - **The adapter is a glosser, not a translator.** The translation comparison keeps the base translator fixed. The measured contribution is the fine-tuned gloss layer, not a separately fine-tuned translation model.
 - **The evaluation subset is 300 examples.** It is large enough to show a clear gap over the baselines, but it is not the full 2,118-example test set.
 - **Training used 2,000 of 9,131 examples.** A longer run or more data may change the absolute numbers.
 - **Memorisation is possible.** The base model has seen the Quran and published translations during pretraining. Held-out surahs reduce but do not remove this risk.
-- **The out-of-domain check is qualitative and small.** Seven Bukhari passages were inspected by hand, but they have no gold glosses and were not scored. Legal maxims and poetry were not tested.
+- **The out-of-domain checks are qualitative and small.** Twelve passages in total were inspected by hand, including Bukhari, Musnad Ahmad, Sahih Muslim, a legal maxim, and poetry. They have no gold glosses and were not scored.
 - **The contextual gloss gold comes from one word-by-word translation.** The model learns that tradition's contextual choices. The bias audit therefore works from `lit` and the alternates, not from `ctx` alone.
 - **The bias audit is incomplete.** The keyword-only audit is a skeleton. The LLM judge has not been run at scale.
 - **Nineteen contested terms are a demonstration, not a statistical result.** The term list was written by hand for this project and has not been reviewed by a specialist.
@@ -340,7 +354,7 @@ The fine-tuned adapter is a clear improvement over both untuned baselines on eve
 
 The qualitative examples show the practical value of the gloss layer. In the successful cases, where the base model normalises a word to a familiar English term, the fine-tuned model preserves the source root, case, or lexical form. When that gloss is fed to the constrained translator, the output can keep distinctions that direct translation drops. The trade-off is fluency: constrained translations are often more literal and less grammatical. The correct claim is therefore about transparency, not about beating published translations on fluency.
 
-The small Bukhari check points in the same direction. The base translator remains strong outside the Quran, and the fine-tuned gloss layer is usable, but the finer grammatical labels need work before the system can be presented as a general classical Arabic analyser.
+The out-of-domain checks point in the same direction. The base translator remains strong outside the Quran, and the fine-tuned gloss layer is usable on simple hadith and legal prose, but idioms, verb forms, and proper names need work before the system can be presented as a general classical Arabic analyser.
 
 ## 11. Reproducibility
 
@@ -386,6 +400,9 @@ python web/server.py
 | Gold-gloss translations | `outputs/translations.jsonl` |
 | Bukhari OOD inputs | `data/ood/bukhari_samples.tsv` |
 | Bukhari OOD results | `outputs/ood_bukhari_test.jsonl` |
+| Musnad and other OOD inputs | `data/ood/musnad_ahmad_samples.tsv` |
+| Musnad and other OOD results | `outputs/ood_musnad_test.jsonl` |
+| HTML presentation | `GLOSSING_PRESENTATION.html` |
 | Training log | `outputs/adapter_fast/training_run.json` |
 | Dataset report | `data/processed/build_report.json` |
 | Progress notes | `PROGRESS.md` |

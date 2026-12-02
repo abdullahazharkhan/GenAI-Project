@@ -524,13 +524,13 @@ def build_story(metrics, figures, styles):
     story.append(Paragraph("Fine-Grained Arabic Glossing with QLoRA", styles["Title"]))
     story.append(
         Paragraph(
-            "Evaluation report: metrics, charts, translation cases, and a small out-of-domain check",
+            "Evaluation report: metrics, charts, glossing examples, and out-of-domain checks",
             styles["Subtitle"],
         )
     )
     story.append(
         Paragraph(
-            "Project 23K0703 and 23K0691 &nbsp;|&nbsp; 1 December 2026 &nbsp;|&nbsp; "
+            "Project 23K0703 and 23K0691 &nbsp;|&nbsp; 2 December 2026 &nbsp;|&nbsp; "
             "Qwen3.5-9B with the <b>adapter_fast</b> QLoRA adapter",
             styles["Meta"],
         )
@@ -541,10 +541,9 @@ def build_story(metrics, figures, styles):
             "The fine-tuned adapter is a clear improvement over both untuned baselines on every "
             "reported metric. It recovers roots and glosses far more reliably, but exact vocalisation "
             "and contextual English wording remain the weak points. The adapter is a glosser, not a "
-            "separately trained translator: the translation comparison keeps the base translator fixed "
-            "and measures the value of the gloss layer. The qualitative checks show transparency gains "
-            "in some contested terms, a mixed result for Kursi, and usable but imperfect out-of-domain "
-            "performance on seven Sahih al-Bukhari passages.",
+            "separately trained translator. The qualitative checks show transparency gains in some "
+            "contested terms, a mixed result for Kursi, and a gloss layer that is strongest on simple "
+            "morphology and weaker on idioms, verb forms, and poetry.",
             styles["Body"],
         )
     )
@@ -575,8 +574,8 @@ def build_story(metrics, figures, styles):
         "root and 80.42% morpheme gloss on bare input.",
         "Translation case studies show clear transparency gains for 2:30 and 68:42, and a mixed result "
         "for 2:255, where the gloss chose the non-core reading \"throne\".",
-        "The Bukhari check shows strong direct translations but specific gloss errors on particles, "
-        "auxiliaries, and verb forms.",
+        "The Bukhari and additional non-Quranic checks show clean simple glosses but specific errors "
+        "on particles, auxiliaries, verb forms, idioms, and place names.",
     ]
     for bullet in bullets:
         story.append(Paragraph(bullet, styles["Bullet"], bulletText="•"))
@@ -678,12 +677,12 @@ def build_story(metrics, figures, styles):
         )
     )
 
-    story.append(Paragraph("Translation case studies", styles["H1"]))
+    story.append(Paragraph("Glossing case studies", styles["H1"]))
     story.append(
         Paragraph(
-            "The base translator is kept fixed. The direct condition receives only the Arabic passage. "
-            "The constrained condition receives the passage plus the fine-tuned gloss. Quotes are "
-            "shortened to the relevant clause; full outputs are in the Markdown report and JSONL files.",
+            "Each case starts with the fine-tuned word gloss. The constrained translation is shown only "
+            "as a check on how the gloss carries through. Quotes are shortened to the relevant clause; "
+            "full outputs are in the Markdown report and JSONL files.",
             styles["Body"],
         )
     )
@@ -865,17 +864,105 @@ def build_story(metrics, figures, styles):
         Paragraph(
             "The model handles the main religious vocabulary correctly: Allah, al-Islam, al-Qur'an, and "
             "al-Muslim all receive stable roots and glosses. The main weakness is not the root lexicon but "
-            "the finer grammatical labels and the constrained translator's formatting.",
+            "the finer grammatical labels, idioms, and proper names.",
             styles["Body"],
         )
     )
 
+    story.append(Paragraph("Additional non-Quranic check", styles["H1"]))
+    story.append(
+        Paragraph(
+            "Five more passages were tested after the Bukhari run: two Musnad Ahmad hadiths, one "
+            "Sahih Muslim hadith, a legal maxim, and the opening line of Imru al-Qays. The table "
+            "keeps the focus on the gloss layer.",
+            styles["Body"],
+        )
+    )
+    extra_rows = load_jsonl(ROOT / "outputs" / "ood_musnad_test.jsonl")
+    source_labels = {
+        "ahmad-21403": "Musnad Ahmad 21403",
+        "ahmad-8316": "Musnad Ahmad 8316",
+        "muslim-nasiha": "Sahih Muslim",
+        "maxim-yaqin": "Legal maxim",
+        "poetry-imru": "Imru al-Qays, Muallaqa",
+    }
+    extra_notes = {
+        "ahmad-21403": (
+            "khaliq -> creator.ACT.PTCP.M.GEN; bikhuluq -> creation; kana -> used",
+            "partial: idiom and verb-form errors",
+        ),
+        "ahmad-8316": (
+            "salaka -> placed; yaltamis -> seek.VIII; sahhala -> made_easy.II",
+            "partial: literal wording, roots correct",
+        ),
+        "muslim-nasiha": (
+            "al-din -> religion.M; al-nush -> advice.M",
+            "clean",
+        ),
+        "maxim-yaqin": (
+            "al-yaqin -> certainty.M; la -> not; yazul -> vanish.IPFV; al-shakk -> doubt.M",
+            "clean",
+        ),
+        "poetry-imru": (
+            "qafa -> followed; al-Liwa, al-Dukhul, Hawmal treated as common nouns",
+            "failure: poetry and place names",
+        ),
+    }
+    extra_table_rows = [
+        [
+            Paragraph("Source", styles["TableHeader"]),
+            Paragraph("Key gloss", styles["TableHeader"]),
+            Paragraph("Verdict", styles["TableHeader"]),
+        ]
+    ]
+    for row in extra_rows:
+        gloss, verdict = extra_notes.get(row["id"], ("", ""))
+        extra_table_rows.append(
+            [
+                Paragraph(escape(source_labels.get(row["id"], row["id"])), styles["TableCellSmall"]),
+                Paragraph(escape(gloss), styles["TableCellSmall"]),
+                Paragraph(escape(verdict), styles["TableCellSmall"]),
+            ]
+        )
+    extra_table = Table(
+        extra_table_rows,
+        colWidths=[4.0 * cm, 9.6 * cm, 3.4 * cm],
+        repeatRows=1,
+    )
+    extra_table.setStyle(
+        TableStyle(
+            [
+                ("FONTNAME", (0, 0), (-1, -1), "Arial"),
+                ("FONTSIZE", (0, 0), (-1, -1), 6.8),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LINEBELOW", (0, 0), (-1, 0), 0.8, INK),
+                ("LINEBELOW", (0, 1), (-1, -2), 0.3, RULE),
+                ("LINEBELOW", (0, -1), (-1, -1), 0.8, INK),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                ("LEFTPADDING", (0, 0), (-1, -1), 2),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+            ]
+        )
+    )
+    story.append(extra_table)
+    story.append(
+        Paragraph(
+            "The gloss layer generalises best on simple nominal sentences and familiar religious "
+            "vocabulary. It is weaker on idioms, auxiliary verbs, verb forms, and proper names. "
+            "The poetry line fails on both the imperative qafa and the place names.",
+            styles["Small"],
+        )
+    )
+
+    story.append(PageBreak())
     story.append(Paragraph("Limitations", styles["H1"]))
     for bullet in [
         "The evaluation subset is 300 examples, not the full 2,118-example test set.",
         "Training used 2,000 of 9,131 examples. More data or a longer run may change the absolute numbers.",
         "Memorisation is possible because the base model has seen the Quran and published translations.",
-        "The Bukhari check is qualitative and small: seven passages, no gold glosses, no score.",
+        "The out-of-domain checks are qualitative and small: twelve passages in total, no gold glosses, "
+        "no score.",
         "The bias audit is incomplete. Nineteen contested terms are a demonstration, not a statistical result.",
         "The bracket instruction in constrained translation is unreliable, so added English words are not "
         "consistently marked.",
@@ -895,12 +982,12 @@ def build_story(metrics, figures, styles):
     )
     story.append(
         Paragraph(
-            "The translation cases show the intended value and the remaining risk. The constrained path "
-            "can keep the core reading of a contested term, as in 2:30 and 68:42, but it can also choose a "
-            "familiar non-core reading, as in 2:255. The correct claim is transparency with visible errors, "
-            "not automatic bias removal. The Bukhari check points in the same direction: the base translator "
-            "remains strong outside the Quran, and the gloss layer is usable, but the finer grammatical "
-            "labels need more work.",
+            "The glossing examples show the intended value and the remaining risk. The adapter can keep "
+            "the core reading of a contested term, as in 2:30 and 68:42, but it can also choose a familiar "
+            "non-core reading, as in 2:255. The correct claim is transparency with visible errors, not "
+            "automatic bias removal. The out-of-domain checks point in the same direction: the gloss layer "
+            "is usable on simple hadith and legal prose, but idioms, verb forms, and proper names need more "
+            "work.",
             styles["Body"],
         )
     )
@@ -910,9 +997,10 @@ def build_story(metrics, figures, styles):
         Paragraph(
             "Metrics: <b>outputs/eval/fast/metrics.json</b>, <b>outputs/eval/zeroshot/metrics.json</b>, "
             "<b>outputs/eval/fewshot3/metrics.json</b>. Training: <b>outputs/adapter_fast/training_run.json</b>. "
-            "Translation cases: <b>outputs/translations_model_gloss_partial.jsonl</b> and "
-            "<b>outputs/translations.jsonl</b>. OOD check: <b>outputs/ood_bukhari_test.jsonl</b> and "
-            "<b>data/ood/bukhari_samples.tsv</b>. The full written report is <b>RESEARCH_REPORT.md</b>.",
+            "Glossing cases: <b>outputs/translations_model_gloss_partial.jsonl</b> and "
+            "<b>outputs/translations.jsonl</b>. OOD checks: <b>outputs/ood_bukhari_test.jsonl</b>, "
+            "<b>outputs/ood_musnad_test.jsonl</b>, <b>data/ood/bukhari_samples.tsv</b>, and "
+            "<b>data/ood/musnad_ahmad_samples.tsv</b>. The full written report is <b>RESEARCH_REPORT.md</b>.",
             styles["Small"],
         )
     )
